@@ -32,6 +32,11 @@ def create_app(config_name: str = "default") -> Flask:
     app.config.from_object(cfg)
     app.config["CONFIG_NAME"] = cfg_name_str
 
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        app.config["LOG_DIR"] = "/tmp/vitalis/logs"
+        app.config["DATA_DIR"] = "/tmp/vitalis/data"
+        app.config["MODEL_DIR"] = "/tmp/vitalis/models"
+
     if cfg_name_str == "production" or app.config.get("ENV") == "production":
         if "VITALIS_PUBLIC_BASE_URL" in os.environ:
             app.config["VITALIS_PUBLIC_BASE_URL"] = os.environ["VITALIS_PUBLIC_BASE_URL"].strip().rstrip("/")
@@ -56,6 +61,10 @@ def create_app(config_name: str = "default") -> Flask:
     # Ensure required runtime directories exist
     for directory in [app.config["LOG_DIR"], app.config["DATA_DIR"], app.config["MODEL_DIR"]]:
         Path(directory).mkdir(parents=True, exist_ok=True)
+
+    if app.config.get("TESTING") or os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        app.logger.setLevel(logging.INFO)
+    return
 
     # Setup structured logging
     _configure_logging(app)
