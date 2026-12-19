@@ -1,0 +1,576 @@
+{% extends "base.html" %}
+
+{% block title %}Insights &amp; Wellness Story — Vitalis AI{% endblock %}
+
+{% block extra_head %}
+<style>
+  .insights-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 5rem;
+  }
+
+  /* Story Hero */
+  .story-hero {
+    background: radial-gradient(circle at 15% 20%, rgba(99, 102, 241, 0.12) 0%, transparent 55%),
+                radial-gradient(circle at 85% 75%, rgba(16, 185, 129, 0.1) 0%, transparent 55%),
+                rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-xl);
+    padding: 2.25rem;
+    margin-bottom: 2.5rem;
+    backdrop-filter: blur(16px);
+  }
+
+  .story-eyebrow {
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent-indigo);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .story-hero h1 {
+    font-size: 2.4rem;
+    line-height: 1.15;
+    margin-bottom: 0.75rem;
+    background: linear-gradient(135deg, #ffffff 40%, var(--accent-indigo) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .story-narrative {
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: #e2e8f0;
+    margin-bottom: 0.5rem;
+  }
+
+  .story-subtext {
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    max-width: 650px;
+    line-height: 1.5;
+  }
+
+  /* What Changed Cards */
+  .section-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .changes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .change-card {
+    background: rgba(19, 27, 46, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-md);
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: all 0.2s ease;
+  }
+
+  .change-card:hover {
+    border-color: rgba(99, 102, 241, 0.35);
+    transform: translateY(-2px);
+    background: rgba(28, 39, 64, 0.9);
+  }
+
+  .change-metric-title {
+    font-size: 0.775rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+  }
+
+  .change-metric-val {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .delta-pos { color: var(--accent-teal); }
+  .delta-neg { color: var(--accent-amber); }
+  .delta-stable { color: var(--accent-cyan); }
+
+  /* Personal Baseline & Routine Drift Dual Grid */
+  .baseline-drift-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .card-surface {
+    background: rgba(19, 27, 46, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem;
+    backdrop-filter: blur(12px);
+  }
+
+  .card-surface h3 {
+    font-size: 1.25rem;
+    margin-bottom: 0.5rem;
+    color: #fff;
+  }
+
+  /* Keep Doing / Try Next Dual Cards */
+  .action-story-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .action-story-card {
+    border-radius: var(--radius-lg);
+    padding: 1.75rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: all 0.25s ease;
+  }
+
+  .card-keep-doing {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+  }
+
+  .card-try-next {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.08) 0%, rgba(15, 23, 42, 0.9) 100%);
+    border: 1px solid rgba(6, 182, 212, 0.25);
+  }
+
+  /* Weekly Story in One View */
+  .weekly-story-wrapper {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-xl);
+    padding: 2rem;
+    margin-bottom: 2.5rem;
+  }
+
+  .story-step-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.25rem;
+    padding: 1rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .story-step-row:last-child {
+    border-bottom: none;
+  }
+
+  .story-step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(99, 102, 241, 0.2);
+    border: 1px solid var(--accent-indigo);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  /* Full Technical Report Collapsible */
+  .full-report-drawer {
+    display: none;
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="insights-container page-enter">
+
+  <!-- Hero: Your Wellness Story -->
+  <div class="story-hero">
+    <div class="story-eyebrow">
+      <span>✦</span> Longitudinal Trend Assessment &amp; Story
+      {% if is_demo %}
+      <span style="font-size: 0.7rem; color: var(--accent-amber); margin-left: 0.5rem; text-transform: none; font-weight: normal;">• Demo data • simulated</span>
+      {% endif %}
+    </div>
+    <h1>Your Wellness Story</h1>
+    <div class="story-narrative">{{ story_headline }}</div>
+    <div class="story-subtext">{{ story_subtext }}</div>
+
+    <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
+      <a href="{{ url_for('insights.index', days=7) }}" class="btn btn-sm {% if days == 7 %}btn-primary{% else %}btn-secondary{% endif %}">7 Days</a>
+      <a href="{{ url_for('insights.index', days=14) }}" class="btn btn-sm {% if days == 14 %}btn-primary{% else %}btn-secondary{% endif %}">14 Days</a>
+      <a href="{{ url_for('insights.index', days=30) }}" class="btn btn-sm {% if days == 30 %}btn-primary{% else %}btn-secondary{% endif %}">30 Days</a>
+    </div>
+  </div>
+
+  <!-- WHAT CHANGED? -->
+  <div class="section-label">What Changed This Week</div>
+  <div class="changes-grid">
+    <!-- Movement -->
+    <div class="change-card">
+      <div>
+        <div class="change-metric-title">Movement</div>
+        <div class="change-metric-val">
+          {% set step_pct = what_changed.steps_delta_pct|default(0) %}
+          {% if step_pct > 0 %}
+          <span class="delta-pos">↑ {{ step_pct }}%</span>
+          {% elif step_pct < 0 %}
+          <span class="delta-neg">↓ {{ step_pct|abs }}%</span>
+          {% else %}
+          <span class="delta-stable">→ Stable</span>
+          {% endif %}
+        </div>
+      </div>
+      <div style="font-size: 1.6rem; opacity: 0.7;">👟</div>
+    </div>
+
+    <!-- Sleep -->
+    <div class="change-card">
+      <div>
+        <div class="change-metric-title">Sleep</div>
+        <div class="change-metric-val">
+          {% set sleep_h = what_changed.sleep_delta_h|default(0) %}
+          {% if sleep_h > 0 %}
+          <span class="delta-pos">↑ {{ sleep_h }}h</span>
+          {% elif sleep_h < 0 %}
+          <span class="delta-neg">↓ {{ sleep_h|abs }}h</span>
+          {% else %}
+          <span class="delta-stable">→ Stable</span>
+          {% endif %}
+        </div>
+      </div>
+      <div style="font-size: 1.6rem; opacity: 0.7;">🌙</div>
+    </div>
+
+    <!-- Hydration -->
+    <div class="change-card">
+      <div>
+        <div class="change-metric-title">Hydration</div>
+        <div class="change-metric-val">
+          <span class="delta-stable">→ {{ what_changed.water_status|default('stable')|title }}</span>
+        </div>
+      </div>
+      <div style="font-size: 1.6rem; opacity: 0.7;">💧</div>
+    </div>
+
+    <!-- Habit Consistency -->
+    <div class="change-card">
+      <div>
+        <div class="change-metric-title">Consistency</div>
+        <div class="change-metric-val">
+          {% if routine_drift.has_drift %}
+          <span class="delta-neg">Adapting</span>
+          {% elif routine_drift.status == 'insufficient_history' %}
+          <span class="delta-stable">Learning</span>
+          {% else %}
+          <span class="delta-pos">Steady</span>
+          {% endif %}
+        </div>
+      </div>
+      <div style="font-size: 1.6rem; opacity: 0.7;">🎯</div>
+    </div>
+  </div>
+
+  <!-- PERSONAL BASELINE & ROUTINE DRIFT -->
+  <div class="baseline-drift-grid">
+    <!-- Personal Baseline -->
+    <div class="card-surface">
+      <h3>Personal Baseline Comparison</h3>
+      <p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 1.25rem;">
+        Measured against your personal multi-week median, not generic population averages.
+      </p>
+
+      {% if baseline.has_baseline %}
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: var(--radius-md);">
+        <div>
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Your Usual Baseline</div>
+          <div style="font-size: 1.35rem; font-weight: 700; color: #fff; margin-top: 0.2rem;">{{ "{:,}".format(baseline.usual_steps) }} <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-secondary);">steps</span></div>
+        </div>
+        <div>
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">Today's Level</div>
+          <div style="font-size: 1.35rem; font-weight: 700; color: var(--accent-teal); margin-top: 0.2rem;">{{ "{:,}".format(baseline.today_steps) }} <span style="font-size: 0.8rem; font-weight: normal; color: var(--text-secondary);">steps</span></div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem; padding: 0.5rem 0.75rem; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: var(--radius-sm); color: var(--accent-teal);">
+        <span>Pattern Status:</span>
+        <strong>{{ baseline.step_status }}</strong>
+      </div>
+      {% else %}
+      <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+        Vitalis is observing your daily rhythm. Record activity over the next few days to establish your personal baseline.
+        <div style="margin-top: 0.5rem; font-size: 0.85rem;">Your progress will appear here after you log activity.</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Routine Drift Intelligence -->
+    <div class="card-surface">
+      <h3>Routine Drift Intelligence</h3>
+      <p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 1.25rem;">
+        Context-aware tracking of physiological and behavioral rhythm stability.
+      </p>
+
+      <div style="margin-bottom: 1.25rem;">
+        <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Status</span>
+        <div style="font-size: 1.1rem; font-weight: 600; color: #fff; margin-top: 0.25rem;">
+          {% if routine_drift.status == 'insufficient_history' %}
+          <span style="color: var(--accent-cyan);">● Learning Mode</span> — Gathering historical baseline
+          {% elif routine_drift.has_drift %}
+          <span style="color: var(--accent-amber);">● Routine Shift Detected</span> — Context adapting
+          {% else %}
+          <span style="color: var(--accent-teal);">● Routine Steady</span> — In sync with baseline
+          {% endif %}
+        </div>
+      </div>
+
+      <div style="font-size: 0.875rem; color: var(--text-secondary); line-height: 1.5; background: rgba(15, 23, 42, 0.6); padding: 0.85rem 1rem; border-radius: var(--radius-md);">
+        {{ routine_drift.neutral_summary }}
+      </div>
+    </div>
+  </div>
+
+  <!-- KEEP DOING & TRY NEXT -->
+  <div class="action-story-grid">
+    <!-- Keep Doing -->
+    <div class="action-story-card card-keep-doing">
+      <div>
+        <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent-teal); margin-bottom: 0.5rem;">
+          Keep Doing
+        </div>
+        <h3 style="font-size: 1.25rem; color: #fff; margin-bottom: 0.5rem;">{{ keep_doing.title }}</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; margin-bottom: 1.25rem;">
+          {{ keep_doing.desc }}
+        </p>
+      </div>
+      <div>
+        <a href="{{ keep_doing.action_url }}" class="btn btn-outline-teal btn-sm">{{ keep_doing.action_label }} &rarr;</a>
+      </div>
+    </div>
+
+    <!-- Try Next -->
+    <div class="action-story-card card-try-next">
+      <div>
+        <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent-cyan); margin-bottom: 0.5rem;">
+          Try Next
+        </div>
+        <h3 style="font-size: 1.25rem; color: #fff; margin-bottom: 0.5rem;">{{ try_next.title }}</h3>
+        <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; margin-bottom: 1.25rem;">
+          {{ try_next.desc }}
+        </p>
+      </div>
+      <div>
+        <a href="{{ try_next.action_url }}" class="btn btn-primary btn-sm">{{ try_next.action_label }} &rarr;</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- WEEKLY STORY IN ONE VIEW -->
+  <div class="weekly-story-wrapper">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <h3 style="font-size: 1.35rem; color: #fff;">Weekly Behavioral & Wellness Report</h3>
+        <p style="color: var(--text-secondary); font-size: 0.875rem;">Your week synthesized into 5 concise takeaways. Your report is based on {{ logged_days_count }} logged day{{ 's' if logged_days_count != 1 else '' }}.</p>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="toggleFullReport()" id="btn-toggle-full-report">
+        Expand Full Report ↓
+      </button>
+    </div>
+
+    <div>
+      <div class="story-step-row">
+        <div class="story-step-num">1</div>
+        <div>
+          <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--accent-indigo);">Main Pattern</div>
+          <div style="font-size: 0.95rem; color: #fff; margin-top: 0.2rem;">{{ weekly_story.main_pattern }}</div>
+        </div>
+      </div>
+
+      <div class="story-step-row">
+        <div class="story-step-num">2</div>
+        <div>
+          <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--accent-cyan);">Biggest Change</div>
+          <div style="font-size: 0.95rem; color: #fff; margin-top: 0.2rem;">{{ weekly_story.biggest_change }}</div>
+        </div>
+      </div>
+
+      <div class="story-step-row">
+        <div class="story-step-num">3</div>
+        <div>
+          <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--accent-teal);">Consistent Win</div>
+          <div style="font-size: 0.95rem; color: #fff; margin-top: 0.2rem;">{{ weekly_story.keep_doing }}</div>
+        </div>
+      </div>
+
+      <div class="story-step-row">
+        <div class="story-step-num">4</div>
+        <div>
+          <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--accent-amber);">Key Next Step</div>
+          <div style="font-size: 0.95rem; color: #fff; margin-top: 0.2rem;">{{ weekly_story.try_next }}</div>
+        </div>
+      </div>
+
+      <div class="story-step-row">
+        <div class="story-step-num">5</div>
+        <div>
+          <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--accent-purple);">Next Week's Focus</div>
+          <div style="font-size: 0.95rem; color: #fff; margin-top: 0.2rem;">{{ weekly_story.next_focus }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Expandable Full Technical Report -->
+    <div class="full-report-drawer" id="full-report-drawer">
+      <h4 style="font-size: 1.1rem; color: #fff; margin-bottom: 1rem;">Detailed Weekly Telemetry Breakdown</h4>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+        <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: var(--radius-md);">
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Avg Daily Steps</div>
+          <div style="font-size: 1.25rem; font-weight: 700; color: #fff;">{{ "{:,}".format((report.avg_steps|default(0))|int) }}</div>
+        </div>
+        <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: var(--radius-md);">
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Avg Sleep Duration</div>
+          <div style="font-size: 1.25rem; font-weight: 700; color: #fff;">{{ (report.avg_sleep_hours|default(0.0))|round(1) }} hrs</div>
+        </div>
+        <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: var(--radius-md);">
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Avg Daily Hydration</div>
+          <div style="font-size: 1.25rem; font-weight: 700; color: #fff;">{{ (report.avg_water_liters|default(0.0))|round(1) }} L</div>
+        </div>
+        <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: var(--radius-md);">
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Tasks Completed</div>
+          <div style="font-size: 1.25rem; font-weight: 700; color: #fff;">{{ (report.task_completion_pct|default(0.0))|round(0)|int }}%</div>
+        </div>
+      </div>
+      <div style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.5;">
+        <strong>Longitudinal Analysis:</strong> {{ report.trend_summary or 'Continuous daily telemetry reinforces pattern stability and accurate ML guidance.' }}
+      </div>
+    </div>
+  </div>
+
+  <!-- VISUAL ANALYTICS: Multi-Metric Trend Chart -->
+  <div class="card-surface" id="chart-container" style="margin-bottom: 3rem;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem;">
+      <div>
+        <h3>Visual Analytics</h3>
+        <p style="color: var(--text-secondary); font-size: 0.875rem;">Interactive historical trends over {{ days }} days.</p>
+      </div>
+    </div>
+    <div style="position: relative; height: 320px; width: 100%;">
+      <canvas id="progressStepsChart"></canvas>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function toggleFullReport() {
+    const d = document.getElementById('full-report-drawer');
+    const btn = document.getElementById('btn-toggle-full-report');
+    if (d.style.display === 'block') {
+      d.style.display = 'none';
+      btn.textContent = 'Expand Full Report ↓';
+    } else {
+      d.style.display = 'block';
+      btn.textContent = 'Collapse Report ↑';
+    }
+  }
+
+  // Render Visual Analytics Chart using Chart.js
+  document.addEventListener('DOMContentLoaded', () => {
+    const ctx = document.getElementById('progressStepsChart');
+    if (!ctx) return;
+
+    const labels = {{ labels | tojson }};
+    const stepsData = {{ steps_data | tojson }};
+    const sleepData = {{ sleep_data | tojson }};
+    const scoreData = {{ score_data | tojson }};
+
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Daily Steps',
+            data: stepsData,
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            fill: true,
+            tension: 0.35,
+            yAxisID: 'ySteps'
+          },
+          {
+            label: 'Wellness Score',
+            data: scoreData,
+            borderColor: '#6366f1',
+            backgroundColor: 'transparent',
+            borderDash: [5, 5],
+            tension: 0.35,
+            yAxisID: 'yScore'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          x: {
+            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+            ticks: { color: '#94a3b8' }
+          },
+          ySteps: {
+            type: 'linear',
+            position: 'left',
+            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+            ticks: { color: '#10b981' },
+            title: { display: true, text: 'Steps', color: '#10b981' }
+          },
+          yScore: {
+            type: 'linear',
+            position: 'right',
+            min: 0,
+            max: 100,
+            grid: { drawOnChartArea: false },
+            ticks: { color: '#6366f1' },
+            title: { display: true, text: 'Score', color: '#6366f1' }
+          }
+        },
+        plugins: {
+          legend: { labels: { color: '#e2e8f0' } }
+        }
+      }
+    });
+  });
+</script>
+{% endblock %}

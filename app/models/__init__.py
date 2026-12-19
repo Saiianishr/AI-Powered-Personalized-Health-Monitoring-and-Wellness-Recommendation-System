@@ -8,6 +8,9 @@ from app.models.weekly_report import WeeklyReport
 from app.models.model_version import ModelVersion
 from app.models.system_error import SystemErrorLog
 from app.models.audit_log import AuditLog
+from app.models.health_source import HealthDataSource, HealthSyncRecord
+from app.models.meal import DailyMealLog, RecipeInteraction
+from app.models.email_otp import EmailOTP
 
 __all__ = [
     "User",
@@ -20,4 +23,9 @@ __all__ = [
     "ModelVersion",
     "SystemErrorLog",
     "AuditLog",
+    "HealthDataSource",
+    "HealthSyncRecord",
+    "DailyMealLog",
+    "RecipeInteraction",
+    "EmailOTP",
 ]

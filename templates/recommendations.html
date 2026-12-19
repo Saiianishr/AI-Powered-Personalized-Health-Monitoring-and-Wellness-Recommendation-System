@@ -1,184 +1,188 @@
 {% extends "base.html" %}
 
-{% block title %}Personalized Recommendations — Vitalis AI{% endblock %}
+{% block title %}Recommendations — Vitalis AI{% endblock %}
 
 {% block content %}
-<div style="max-width: 1100px; margin: 0 auto;">
-  <!-- Header & Refresh Action -->
+<div style="max-width: 950px; margin: 0 auto;">
+
+  <!-- Header -->
   <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
     <div>
-      <h2>Personalized Recommendations</h2>
-      <p style="color: var(--text-secondary); font-size: 0.92rem;">
-        Personalized wellness guidance tailored to your health profile, lifestyle patterns, and wellness goals.
-      </p>
+      <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-teal); font-weight: 700; margin-bottom: 0.2rem;">
+        CONTEXT-AWARE GUIDANCE
+      </div>
+      <h1 style="font-size: 1.75rem; font-weight: 800; color: #fff; margin: 0;">Today's Guidance</h1>
     </div>
+
     <form method="POST" action="{{ url_for('recommendations.refresh') }}">
-      <button type="submit" class="btn btn-secondary btn-sm" id="btn-refresh-rec">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-        Re-Evaluate Recommendations
+      <button type="submit" class="btn btn-secondary btn-sm" id="btn-refresh-rec" style="border-radius: 9999px;">
+        Refresh Focus
       </button>
     </form>
   </div>
 
-  <!-- Recommendation Hero Card & Explainability (Section 8, 9) -->
-  <div class="card" style="margin-bottom: 2rem; background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(99, 102, 241, 0.08)); border-color: rgba(16, 185, 129, 0.3);" id="rec-hero-card">
-    <div class="card-header" style="margin-bottom: 0.75rem;">
+  <!-- 1. HERO CARD: "TODAY'S FOCUS" (Part 19 & 24) -->
+  <div class="card" id="rec-hero-card" style="margin-bottom: 1.5rem; border-left: 4px solid var(--accent-teal); background: linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%);">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+      <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-teal); font-weight: 800;">
+        TODAY'S FOCUS
+      </span>
+      <span class="badge badge-healthy" id="rec-status-badge">Personalized</span>
+    </div>
+
+    <div style="display: flex; align-items: flex-start; gap: 1.25rem;">
+      <div style="font-size: 2.25rem; line-height: 1; padding: 0.6rem; background: rgba(16, 185, 129, 0.12); border-radius: 14px;">
+        {{ todays_focus.icon }}
+      </div>
+      <div style="flex: 1;">
+        <h2 style="font-size: 1.35rem; font-weight: 700; color: #fff; margin: 0 0 0.35rem 0;">
+          {{ todays_focus.title }}
+        </h2>
+        <p style="font-size: 0.98rem; color: #E2E8F0; margin: 0 0 0.85rem 0; line-height: 1.5;">
+          {{ todays_focus.action }}
+        </p>
+
+        <!-- Expandable "Why this?" (Part 16 Explainable Recommendations) -->
+        <details open style="background: rgba(0, 0, 0, 0.25); border-radius: 10px; padding: 0.65rem 0.85rem; border: 1px solid rgba(255, 255, 255, 0.05); font-size: 0.85rem;">
+          <summary style="cursor: pointer; color: var(--accent-cyan); font-weight: 700; user-select: none;">
+            Why this?
+          </summary>
+          <div style="margin-top: 0.45rem; line-height: 1.45; color: #CBD5E1;">
+            {{ todays_focus.why }}
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart Meal Plan Link Banner -->
+  <div class="card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, rgba(6, 182, 212, 0.1) 0%, rgba(30, 41, 59, 0.7) 100%); border-left: 4px solid var(--accent-cyan); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; padding: 1rem 1.25rem;">
+    <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <span style="font-size: 1.6rem;">🥗</span>
       <div>
-        <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em;">Today's Strategic Focus Area</span>
-        <h3 style="font-size: 1.6rem; color: #fff; margin-top: 0.2rem;">
-          {{ recommendation.category.replace('_', ' ').title() }}
-        </h3>
-      </div>
-      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-        <span class="badge badge-healthy" id="rec-status-badge">Personalized &bull; Verified Safe</span>
-        <span class="badge badge-info">{{ (recommendation.confidence * 100)|int if recommendation.confidence else 85 }}% Confidence</span>
+        <div style="font-size: 0.95rem; font-weight: 700; color: #fff;">Today's Smart Meal Plan</div>
+        <div style="font-size: 0.8rem; color: var(--text-secondary);">4-stage personalized meal flow with dynamic YouTube recipe discovery</div>
       </div>
     </div>
-
-    <!-- Traceable Explanation / Why this recommendation? (Section 8) -->
-    <div style="background: rgba(0,0,0,0.3); border-radius: var(--radius-md); padding: 1.1rem 1.25rem; margin-bottom: 1.25rem; border: 1px solid var(--border-color);">
-      <h4 style="font-size: 0.85rem; color: var(--accent-teal); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-        Why this recommendation?
-      </h4>
-      <p style="font-size: 0.95rem; color: var(--text-primary); line-height: 1.55; margin-bottom: 0.75rem;">
-        {{ recommendation.explanation }}
-      </p>
-
-      {% set trace = recommendation.get_trace_features() %}
-      {% if trace %}
-      <div style="display: flex; flex-wrap: wrap; gap: 0.6rem; font-size: 0.8rem; color: var(--text-secondary); border-top: 1px solid rgba(255, 255, 255, 0.08); padding-top: 0.6rem;">
-        {% if trace.avg_daily_steps %}
-          <span style="background: rgba(255, 255, 255, 0.04); padding: 0.25rem 0.6rem; border-radius: var(--radius-sm);">Recent Steps: {{ trace.avg_daily_steps|format_number }}/day</span>
-        {% endif %}
-        {% if trace.avg_sleep_duration %}
-          <span style="background: rgba(255, 255, 255, 0.04); padding: 0.25rem 0.6rem; border-radius: var(--radius-sm);">Sleep Pattern: {{ trace.avg_sleep_duration|format_decimal(1) }} hrs</span>
-        {% endif %}
-        {% if trace.avg_water_intake %}
-          <span style="background: rgba(255, 255, 255, 0.04); padding: 0.25rem 0.6rem; border-radius: var(--radius-sm);">Hydration: {{ trace.avg_water_intake|format_decimal(1) }} L</span>
-        {% endif %}
-        {% if trace.health_goal %}
-          <span style="background: rgba(255, 255, 255, 0.04); padding: 0.25rem 0.6rem; border-radius: var(--radius-sm);">Goal: {{ trace.health_goal.replace('_', ' ').title() }}</span>
-        {% endif %}
-        {% if trace.bmi %}
-          <span style="background: rgba(255, 255, 255, 0.04); padding: 0.25rem 0.6rem; border-radius: var(--radius-sm);">BMI: {{ trace.bmi|format_decimal(1) }}</span>
-        {% endif %}
-      </div>
-      {% endif %}
-    </div>
-
-    <!-- Expandable Technical Details (Requirement 7) -->
-    <details style="font-size: 0.82rem; color: var(--text-muted); cursor: pointer;">
-      <summary style="font-weight: 600; color: var(--accent-cyan); outline: none;">Technical Details</summary>
-      <div style="margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.35rem; background: rgba(0,0,0,0.25); padding: 0.6rem 0.8rem; border-radius: var(--radius-sm);">
-        <div>Model Version: <strong>{{ recommendation.model_version }}</strong></div>
-        <div>Safety Checks: <strong style="color: var(--accent-teal);">Passed</strong></div>
-        <div>Fallback Level: <strong>{{ recommendation.fallback_level }}</strong></div>
-        <div>Generated Date: <strong>{{ recommendation.date.strftime('%B %d, %Y') }}</strong></div>
-      </div>
-    </details>
+    <a href="{{ url_for('meals.index') }}" class="btn btn-primary btn-sm" style="border-radius: 9999px;">
+      Explore Meals &rarr;
+    </a>
   </div>
 
-  <!-- Guidance Grid: Nutrition & Exercise -->
-  {% set diet = recommendation.get_diet_guidance() %}
-  {% set exercise = recommendation.get_exercise_guidance() %}
-
-  <div class="grid-2" style="margin-bottom: 2rem;">
-    <!-- Nutritional Guidance -->
-    <div class="card" id="nutrition-guidance-card">
-      <div class="card-header">
-        <span class="card-title">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-teal)" stroke-width="2.5"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
-          Nutritional Guidance
-        </span>
-        <span class="badge badge-healthy">Whole Foods</span>
-      </div>
-
-      <h4 style="font-size: 1.05rem; margin-bottom: 0.4rem; color: #fff;">{{ diet.title or 'Personalized Nutrition Plan' }}</h4>
-      <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 1rem;">
-        {{ diet.summary or 'Structured meal suggestions tailored to your dietary preference and health objectives.' }}
-      </p>
-
-      {% if diet.meals %}
-        <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.25rem;">
-          {% for m in diet.meals %}
-            <div style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem 1rem;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.2rem;">
-                <span style="font-size: 0.75rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase;">{{ m.meal }}</span>
-                <span style="font-size: 0.8rem; color: var(--text-muted);">~{{ m.calories }} kcal</span>
-              </div>
-              <strong style="color: #fff; font-size: 0.92rem; display: block;">{{ m.name }}</strong>
-              <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">{{ m.notes }}</div>
-            </div>
-          {% endfor %}
-        </div>
-      {% endif %}
-
-      <div style="font-size: 0.82rem; color: var(--text-muted); border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
-        <strong>Hydration Target:</strong> {{ recommendation.hydration_target_liters|format_decimal(1) }} Liters throughout the day.
-      </div>
+  <!-- 2. DAILY HABIT TARGETS -->
+  <div class="grid-4" style="margin-bottom: 1.5rem;">
+    <div class="card" style="padding: 1rem; text-align: center;">
+      <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Hydration</div>
+      <div style="font-size: 1.3rem; font-weight: 800; color: #fff; margin: 0.2rem 0;">{{ recommendation.hydration_target_liters|format_decimal(1) }} L</div>
+      <div style="font-size: 0.75rem; color: var(--text-secondary);">Daily fluid target</div>
     </div>
-
-    <!-- Exercise Guidance -->
-    <div class="card" id="exercise-guidance-card">
-      <div class="card-header">
-        <span class="card-title">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-amber)" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-          Exercise & Movement Routine
-        </span>
-        <span class="badge badge-warning">{{ exercise.intensity or 'Moderate' }} Intensity</span>
+    <div class="card" style="padding: 1rem; text-align: center;">
+      <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Sleep Rest</div>
+      <div style="font-size: 1.3rem; font-weight: 800; color: #fff; margin: 0.2rem 0;">{{ recommendation.sleep_target_hours|format_decimal(1) }} hrs</div>
+      <div style="font-size: 0.75rem; color: var(--text-secondary);">Restful recovery</div>
+    </div>
+    <div class="card" style="padding: 1rem; text-align: center;">
+      <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Daily Movement</div>
+      <div style="font-size: 1.3rem; font-weight: 800; color: #fff; margin: 0.2rem 0;">{{ (profile.target_steps if profile else 8000)|format_number }}</div>
+      <div style="font-size: 0.75rem; color: var(--text-secondary);">Active step goal</div>
+    </div>
+    <div class="card" style="padding: 1rem; text-align: center;">
+      <div style="font-size: 0.72rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Routine State</div>
+      <div style="font-size: 1.1rem; font-weight: 800; color: {% if routine_drift.has_drift %}#F59E0B{% else %}#10B981{% endif %}; margin: 0.35rem 0;">
+        {% if routine_drift.has_drift %}Routine Shift{% else %}Steady Pattern{% endif %}
       </div>
-
-      <h4 style="font-size: 1.05rem; margin-bottom: 0.4rem; color: #fff;">{{ exercise.title or 'Personalized Daily Movement' }}</h4>
-      <div style="display: flex; gap: 1rem; margin-bottom: 1rem; font-size: 0.88rem; color: var(--text-secondary);">
-        <span>Duration: <strong style="color: #fff;">{{ exercise.suggested_duration_minutes or 30 }} minutes</strong></span>
-      </div>
-
-      {% if exercise.recommended_activities %}
-        <div style="margin-bottom: 1.25rem;">
-          <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600; text-transform: uppercase; display: block; margin-bottom: 0.5rem;">Recommended Safe Options:</span>
-          <ul style="list-style: none; display: flex; flex-direction: column; gap: 0.5rem;">
-            {% for act in exercise.recommended_activities %}
-              <li style="display: flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; color: #fff; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); padding: 0.6rem 0.9rem; border-radius: var(--radius-sm);">
-                <span style="color: var(--accent-amber);">✓</span>
-                {{ act }}
-              </li>
-            {% endfor %}
-          </ul>
-        </div>
-      {% endif %}
-
-      <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: var(--radius-sm); padding: 0.75rem; font-size: 0.82rem; color: #fde68a;">
-        <strong>Safety & Personalization:</strong> {{ exercise.safety_note or 'Warm up for 3-5 minutes and discontinue any movement that produces sharp pain.' }}
-      </div>
+      <div style="font-size: 0.75rem; color: var(--text-secondary);">Personal baseline</div>
     </div>
   </div>
 
-  <!-- Daily Tasks Checklist -->
-  <div class="card" id="rec-tasks-card">
+  <!-- 3. TODAY'S MICRO-TASKS -->
+  <div class="card" id="tasks-card" style="margin-bottom: 1.5rem;">
     <div class="card-header">
-      <span class="card-title">Daily Wellness Action Tasks</span>
-      <span style="font-size: 0.85rem; color: var(--text-muted);">Completing tasks supports your Wellness Score</span>
+      <span class="card-title">Today's Daily Tasks</span>
+      <span style="font-size: 0.8rem; color: var(--text-muted);">
+        {{ tasks|selectattr('completed', 'equalto', true)|list|length }} of {{ tasks|length }} done
+      </span>
     </div>
 
     <div style="display: flex; flex-direction: column; gap: 0.6rem;">
       {% for task in tasks %}
-        <div class="task-item {% if task.completed %}completed{% endif %}" id="rec-task-{{ task.id }}">
+        <div class="task-item {% if task.completed %}completed{% endif %}" style="padding: 0.75rem 1rem; background: rgba(15, 23, 42, 0.4); border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.05);">
           <div class="task-left">
             <form method="POST" action="{{ url_for('recommendations.toggle_task', task_id=task.id) }}" style="display: inline;">
-              <input type="checkbox" onchange="this.form.submit()" {% if task.completed %}checked{% endif %} style="width: 18px; height: 18px; accent-color: var(--accent-teal); cursor: pointer;" id="rec-check-{{ task.id }}">
+              <input type="checkbox" onchange="this.form.submit()" {% if task.completed %}checked{% endif %} style="width: 18px; height: 18px; accent-color: var(--accent-teal); cursor: pointer;">
             </form>
             <div>
-              <div class="task-title" style="font-size: 0.92rem; font-weight: 600;">{{ task.title }}</div>
-              <div style="font-size: 0.8rem; color: var(--text-muted);">{{ task.target_description }}</div>
+              <div class="task-title" style="font-size: 0.9rem; font-weight: 600; color: #fff;">{{ task.title }}</div>
+              <div style="font-size: 0.78rem; color: var(--text-muted);">{{ task.target_description }}</div>
             </div>
           </div>
-          <span class="badge badge-info">{{ task.category.upper() }}</span>
+          <span class="badge badge-info" style="font-size: 0.7rem;">{{ task.category.upper() }}</span>
         </div>
-      {% else %}
-        <p style="color: var(--text-muted); font-size: 0.9rem;">No daily tasks configured for today.</p>
       {% endfor %}
     </div>
   </div>
+
+  <!-- 4. OTHER SUGGESTIONS (Collapsed / Secondary - Part 19 & 24) -->
+  <details class="card" style="margin-bottom: 1.5rem; border: 1px solid rgba(255, 255, 255, 0.08);">
+    <summary style="cursor: pointer; font-size: 0.95rem; font-weight: 700; color: #fff; padding: 0.2rem 0; user-select: none;">
+      Other suggestions (Nutrition & Movement Plans) &darr;
+    </summary>
+
+    {% set diet = recommendation.get_diet_guidance() %}
+    {% set exercise = recommendation.get_exercise_guidance() %}
+
+    <div style="margin-top: 1.25rem;" class="grid-2">
+      <!-- Nutrition -->
+      <div style="background: rgba(15, 23, 42, 0.5); border: 1px solid #334155; border-radius: 12px; padding: 1.25rem;">
+        <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-teal); font-weight: 700; margin-bottom: 0.35rem;">NUTRITION</div>
+        <h4 style="font-size: 1.05rem; font-weight: 700; color: #fff; margin: 0 0 0.5rem 0;">{{ diet.title or 'Balanced Whole-Food Meals' }}</h4>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">
+          {{ diet.summary or 'Tailored meals supporting your goals.' }}
+        </p>
+
+        {% if diet.meals %}
+          <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+            {% for m in diet.meals %}
+              <div style="background: rgba(0, 0, 0, 0.2); padding: 0.6rem 0.75rem; border-radius: 8px;">
+                <div style="font-size: 0.72rem; color: var(--accent-cyan); font-weight: 700; text-transform: uppercase;">{{ m.meal }}</div>
+                <strong style="color: #fff; font-size: 0.88rem;">{{ m.name }}</strong>
+                <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 2px;">{{ m.notes }}</div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Movement -->
+      <div style="background: rgba(15, 23, 42, 0.5); border: 1px solid #334155; border-radius: 12px; padding: 1.25rem;">
+        <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-amber); font-weight: 700; margin-bottom: 0.35rem;">EXERCISE</div>
+        <h4 style="font-size: 1.05rem; font-weight: 700; color: #fff; margin: 0 0 0.5rem 0;">{{ exercise.title or 'Personalized Movement Plan' }}</h4>
+        <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">
+          {{ exercise.suggested_duration_minutes }} mins &bull; {{ exercise.intensity }} intensity
+        </p>
+
+        {% if exercise.recommended_activities %}
+          <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+            {% for act in exercise.recommended_activities %}
+              <div style="background: rgba(0, 0, 0, 0.2); padding: 0.6rem 0.75rem; border-radius: 8px;">
+                <strong style="color: #fff; font-size: 0.88rem;">{{ act }}</strong>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </details>
+
+  <!-- Technical Transparency (Expandable at bottom) -->
+  <details style="font-size: 0.78rem; color: var(--text-muted); cursor: pointer; padding: 0.5rem 0;">
+    <summary style="font-weight: 600; color: #64748B;">Technical Details</summary>
+    <div style="margin-top: 0.5rem; background: rgba(0,0,0,0.2); padding: 0.6rem 0.8rem; border-radius: 8px;">
+      <div>Model Version: <strong>{{ recommendation.model_version }}</strong></div>
+      <div>Safety Overrides: <strong style="color: var(--accent-teal);">Passed</strong></div>
+      <div>Evaluation Date: <strong>{{ recommendation.date.strftime('%B %d, %Y') }}</strong></div>
+    </div>
+  </details>
+
 </div>
 {% endblock %}

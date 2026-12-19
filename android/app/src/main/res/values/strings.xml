@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Vitalis Bridge</string>
+    <string name="connect_health_data">Connect Health Data</string>
+    <string name="sync_now">Sync Now</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="save_settings">Save Server Settings</string>
+    <string name="health_connect_rationale">Vitalis uses your health activity data to personalize wellness insights and recommendations.</string>
+</resources>

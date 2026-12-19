@@ -1,112 +1,134 @@
 {% extends "base.html" %}
 
-{% block title %}Progress Trends — Vitalis AI{% endblock %}
+{% block title %}Progress — Vitalis AI{% endblock %}
 
 {% block content %}
-<div style="max-width: 1200px; margin: 0 auto;">
+<div style="max-width: 1000px; margin: 0 auto;">
+
   <!-- Header & Range Switcher -->
-  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
     <div>
-      <h2>Progress Trends</h2>
-      <p style="color: var(--text-secondary); font-size: 0.92rem;">
-        Visual Analytics &mdash; Monitor multi-day behavioral consistency, wellness trajectories, and lifestyle habits over time.
-      </p>
+      <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-teal); font-weight: 700; margin-bottom: 0.2rem;">
+        Progress &bull; Visual Analytics
+      </div>
+      <h1 style="font-size: 1.75rem; font-weight: 800; color: #fff; margin: 0;">What Changed?</h1>
     </div>
 
     <!-- Range Selector -->
-    <div style="display: flex; gap: 0.5rem; background: rgba(255, 255, 255, 0.05); padding: 0.35rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
-      <a href="{{ url_for('progress.index', days=7) }}" class="btn btn-sm {% if days == 7 %}btn-primary{% else %}btn-secondary{% endif %}">7 Days</a>
-      <a href="{{ url_for('progress.index', days=14) }}" class="btn btn-sm {% if days == 14 %}btn-primary{% else %}btn-secondary{% endif %}">14 Days</a>
-      <a href="{{ url_for('progress.index', days=30) }}" class="btn btn-sm {% if days == 30 %}btn-primary{% else %}btn-secondary{% endif %}">30 Days</a>
+    <div style="display: flex; gap: 0.4rem; background: rgba(30, 41, 59, 0.6); padding: 0.25rem; border-radius: 9999px; border: 1px solid #334155;">
+      <a href="{{ url_for('progress.index', days=7) }}" class="btn btn-sm {% if days == 7 %}btn-primary{% else %}btn-secondary{% endif %}" style="border-radius: 9999px; padding: 0.3rem 0.85rem;">7 Days</a>
+      <a href="{{ url_for('progress.index', days=14) }}" class="btn btn-sm {% if days == 14 %}btn-primary{% else %}btn-secondary{% endif %}" style="border-radius: 9999px; padding: 0.3rem 0.85rem;">14 Days</a>
+      <a href="{{ url_for('progress.index', days=30) }}" class="btn btn-sm {% if days == 30 %}btn-primary{% else %}btn-secondary{% endif %}" style="border-radius: 9999px; padding: 0.3rem 0.85rem;">30 Days</a>
     </div>
   </div>
 
   {% if not has_data %}
-    <!-- Intentional Empty State (Requirement 11, 13) -->
-    <div class="card" style="text-align: center; padding: 4rem 2rem; max-width: 600px; margin: 2rem auto;">
-      <div style="width: 64px; height: 64px; border-radius: 50%; background: rgba(6, 182, 212, 0.1); display: flex; align-items: center; justify-content: center; margin: 0 auto 1.25rem;">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-      </div>
-      <h3 style="font-size: 1.4rem; color: #fff; margin-bottom: 0.5rem;">Your progress will appear here after you log activity.</h3>
-      <p style="color: var(--text-secondary); font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.5rem;">
-        No activity records were found for this {{ days }}-day window. Record what you did today to begin tracking your step volume, hydration, sleep, exercise, and wellness score trends.
+    <!-- Empty State -->
+    <div class="card" style="text-align: center; padding: 3.5rem 1.5rem; max-width: 550px; margin: 2rem auto;">
+      <div style="font-size: 2rem; margin-bottom: 0.75rem;">📈</div>
+      <h3 style="font-size: 1.25rem; color: #fff; margin-bottom: 0.4rem;">Still learning your routine</h3>
+      <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; margin-bottom: 1.25rem;">
+        Your progress will appear here after you log activity. Connect your health data or log today to start uncovering trends.
       </p>
-      <a href="{{ url_for('activity.index') }}" class="btn btn-primary" id="btn-empty-log-progress">+ Log Today's Activity</a>
+      <a href="{{ url_for('activity.index') }}" class="btn btn-primary btn-sm">+ Log Activity</a>
     </div>
   {% else %}
-    <!-- 5 Comprehensive Chart.js Visualizations (Requirement 13) -->
-    <div class="grid-2" style="margin-bottom: 2rem;">
-      <!-- Chart 1: Steps & Daily Movement -->
-      <div class="card" id="chart-steps-card">
+
+    <!-- 1. "WHAT CHANGED?" HERO SUMMARY (Part 17 & 25) -->
+    <div class="card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.9) 100%);">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+        <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-teal); font-weight: 800;">
+          THIS WEEK'S HIGHLIGHTS
+        </span>
+        <span style="font-size: 0.78rem; color: var(--text-muted);">{{ what_changed.consistency }}</span>
+      </div>
+
+      <h3 style="font-size: 1.2rem; font-weight: 700; color: #fff; margin: 0 0 0.35rem 0;">
+        {{ what_changed.main_change }}
+      </h3>
+      <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 0 0 1rem 0;">
+        Main change: <strong style="color: #F8FAFC;">{{ what_changed.main_improvement }}</strong> &bull; Needs attention: <strong style="color: #FCD34D;">{{ what_changed.needs_attention }}</strong>
+      </p>
+
+      <!-- Dimension Change Chips (Part 17) -->
+      <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+        {% for d in what_changed.dimensions %}
+          <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid #334155; padding: 0.45rem 0.85rem; border-radius: 12px; display: flex; align-items: center; gap: 0.5rem;">
+            <span style="font-size: 1rem; color: {% if d.color == 'good' %}#10B981{% else %}#F59E0B{% endif %}; font-weight: 800;">
+              {{ d.indicator }}
+            </span>
+            <div>
+              <div style="font-size: 0.72rem; color: var(--text-muted); font-weight: 600;">{{ d.name }}</div>
+              <div style="font-size: 0.82rem; font-weight: 700; color: #fff;">{{ d.status }}</div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- 2. "YOUR PATTERN" & ACTIONABLE SUGGESTIONS (Part 25) -->
+    <div class="grid-2" style="margin-bottom: 1.5rem;">
+      <!-- Keep Doing -->
+      <div class="card" style="border-left: 3px solid #10B981;">
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+          <span style="color: #10B981; font-size: 1.1rem;">✓</span>
+          <span style="font-size: 0.78rem; text-transform: uppercase; font-weight: 800; color: #10B981; letter-spacing: 0.06em;">KEEP DOING</span>
+        </div>
+        <p style="font-size: 0.88rem; color: #E2E8F0; margin: 0; line-height: 1.45;">
+          {{ what_changed.main_improvement }}. Consistent daily rhythms anchor your body's energy balance.
+        </p>
+      </div>
+
+      <!-- Try Next -->
+      <div class="card" style="border-left: 3px solid #F59E0B;">
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem;">
+          <span style="color: #F59E0B; font-size: 1.1rem;">💡</span>
+          <span style="font-size: 0.78rem; text-transform: uppercase; font-weight: 800; color: #F59E0B; letter-spacing: 0.06em;">TRY NEXT</span>
+        </div>
+        <p style="font-size: 0.88rem; color: #E2E8F0; margin: 0; line-height: 1.45;">
+          Focus on {{ what_changed.needs_attention|lower }}. Small daily adjustments compound faster than intense bursts.
+        </p>
+      </div>
+    </div>
+
+    <!-- 3. COMPACT VISUAL TREND CHARTS (Part 25) -->
+    <div class="grid-2" style="margin-bottom: 1.5rem;">
+      <!-- Steps Chart -->
+      <div class="card">
         <div class="card-header">
-          <span class="card-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-teal)" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-            Step Volume
-          </span>
+          <span class="card-title" style="font-size: 0.95rem;">Daily Movement</span>
           <span class="badge badge-healthy">Steps</span>
         </div>
-        <div style="height: 250px; position: relative;">
+        <div style="height: 200px; position: relative;">
           <canvas id="progressStepsChart"></canvas>
         </div>
       </div>
 
-      <!-- Chart 2: Wellness Score Trajectory -->
-      <div class="card" id="chart-score-card">
+      <!-- Sleep Chart -->
+      <div class="card">
         <div class="card-header">
-          <span class="card-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-            Wellness Score
-          </span>
-          <span class="badge badge-info">0 &ndash; 100</span>
-        </div>
-        <div style="height: 250px; position: relative;">
-          <canvas id="progressScoreChart"></canvas>
-        </div>
-      </div>
-
-      <!-- Chart 3: Hydration Volume -->
-      <div class="card" id="chart-water-card">
-        <div class="card-header">
-          <span class="card-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.5"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
-            Hydration
-          </span>
-          <span class="badge badge-info">Liters</span>
-        </div>
-        <div style="height: 250px; position: relative;">
-          <canvas id="progressWaterChart"></canvas>
-        </div>
-      </div>
-
-      <!-- Chart 4: Sleep Duration -->
-      <div class="card" id="chart-sleep-card">
-        <div class="card-header">
-          <span class="card-title">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-indigo)" stroke-width="2.5"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-            Sleep Duration
-          </span>
+          <span class="card-title" style="font-size: 0.95rem;">Nightly Sleep</span>
           <span class="badge badge-info">Hours</span>
         </div>
-        <div style="height: 250px; position: relative;">
+        <div style="height: 200px; position: relative;">
           <canvas id="progressSleepChart"></canvas>
         </div>
       </div>
     </div>
 
-    <!-- Chart 5: Exercise Duration Full Width -->
-    <div class="card" id="chart-exercise-card" style="margin-bottom: 2rem;">
+    <!-- Wellness Score Trajectory -->
+    <div class="card" style="margin-bottom: 1.5rem;">
       <div class="card-header">
-        <span class="card-title">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-amber)" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          Exercise Duration
-        </span>
-        <span class="badge badge-warning">Minutes</span>
+        <span class="card-title" style="font-size: 0.95rem;">Wellness Score Trajectory</span>
+        <span class="badge badge-info">0 &ndash; 100</span>
       </div>
-      <div style="height: 250px; position: relative;">
-        <canvas id="progressExerciseChart"></canvas>
+      <div style="height: 180px; position: relative;">
+        <canvas id="progressScoreChart"></canvas>
       </div>
     </div>
+
   {% endif %}
+
 </div>
 {% endblock %}
 
@@ -114,178 +136,95 @@
 {% if has_data %}
 <script>
 document.addEventListener("DOMContentLoaded", function() {
-  const payload = {{ chart_payload|tojson }};
-  const labels = payload.labels;
-
-  const chartTheme = {
-    gridColor: 'rgba(255, 255, 255, 0.05)',
-    tickColor: '#94a3b8',
-    tooltipBg: 'rgba(15, 23, 42, 0.95)',
-  };
+  const labels = {{ chart_payload.labels|tojson }};
+  const steps = {{ chart_payload.steps|tojson }};
+  const sleep = {{ chart_payload.sleep|tojson }};
+  const scores = {{ chart_payload.scores|tojson }};
 
   // 1. Steps Chart
-  new Chart(document.getElementById('progressStepsChart'), {
-    type: 'bar',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Steps',
-        data: payload.steps,
-        backgroundColor: 'rgba(16, 185, 129, 0.7)',
-        borderColor: '#10b981',
-        borderWidth: 1.5,
-        borderRadius: 4,
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: function(ctx) { return ctx.parsed.y.toLocaleString() + ' steps'; }
-          }
-        }
+  const ctxSteps = document.getElementById('progressStepsChart');
+  if (ctxSteps) {
+    new Chart(ctxSteps, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          data: steps,
+          backgroundColor: 'rgba(16, 185, 129, 0.6)',
+          borderColor: '#10B981',
+          borderWidth: 1.5,
+          borderRadius: 6,
+        }]
       },
-      scales: {
-        x: { grid: { color: chartTheme.gridColor }, ticks: { color: chartTheme.tickColor } },
-        y: {
-          beginAtZero: true,
-          grid: { color: chartTheme.gridColor },
-          ticks: {
-            color: chartTheme.tickColor,
-            callback: function(v) { return v.toLocaleString(); }
-          }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+          y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
         }
       }
-    }
-  });
+    });
+  }
 
-  // 2. Score Chart
-  new Chart(document.getElementById('progressScoreChart'), {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Wellness Score',
-        data: payload.scores,
-        borderColor: '#06b6d4',
-        backgroundColor: 'rgba(6, 182, 212, 0.1)',
-        tension: 0.35,
-        fill: true,
-        pointBackgroundColor: '#06b6d4',
-        pointRadius: 4,
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { grid: { color: chartTheme.gridColor }, ticks: { color: chartTheme.tickColor } },
-        y: { min: 0, max: 100, grid: { color: chartTheme.gridColor }, ticks: { color: chartTheme.tickColor } }
-      }
-    }
-  });
-
-  // 3. Water Chart
-  new Chart(document.getElementById('progressWaterChart'), {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Water (L)',
-        data: payload.water,
-        borderColor: '#38bdf8',
-        backgroundColor: 'rgba(56, 189, 248, 0.1)',
-        tension: 0.3,
-        fill: true,
-        pointRadius: 3,
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: function(ctx) { return ctx.parsed.y + ' L'; }
-          }
-        }
+  // 2. Sleep Chart
+  const ctxSleep = document.getElementById('progressSleepChart');
+  if (ctxSleep) {
+    new Chart(ctxSleep, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [{
+          data: sleep,
+          borderColor: '#818CF8',
+          backgroundColor: 'rgba(129, 140, 248, 0.1)',
+          fill: true,
+          tension: 0.35,
+          borderWidth: 2,
+          pointRadius: 3,
+        }]
       },
-      scales: {
-        x: { grid: { color: chartTheme.gridColor }, ticks: { color: chartTheme.tickColor } },
-        y: { beginAtZero: true, grid: { color: chartTheme.gridColor }, ticks: { color: chartTheme.tickColor } }
-      }
-    }
-  });
-
-  // 4. Sleep Chart
-  new Chart(document.getElementById('progressSleepChart'), {
-    type: 'line',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Sleep (Hours)',
-        data: payload.sleep,
-        borderColor: '#818cf8',
-        backgroundColor: 'rgba(129, 140, 248, 0.1)',
-        tension: 0.3,
-        fill: true,
-        pointRadius: 3,
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: function(ctx) { return ctx.parsed.y + ' hrs'; }
-          }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+          y: { beginAtZero: false, min: 4, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
         }
-      },
-      scales: {
-        x: { grid: { color: chartTheme.gridColor }, ticks: { color: chartTheme.tickColor } },
-        y: { min: 0, max: 12, grid: { color: chartTheme.gridColor }, ticks: { color: chartTheme.tickColor } }
       }
-    }
-  });
+    });
+  }
 
-  // 5. Exercise Chart
-  new Chart(document.getElementById('progressExerciseChart'), {
-    type: 'bar',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Exercise (Minutes)',
-        data: payload.exercise,
-        backgroundColor: 'rgba(245, 158, 11, 0.65)',
-        borderColor: '#f59e0b',
-        borderWidth: 1.5,
-        borderRadius: 4,
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: function(ctx) { return ctx.parsed.y + ' mins'; }
-          }
-        }
+  // 3. Score Trajectory Chart
+  const ctxScore = document.getElementById('progressScoreChart');
+  if (ctxScore) {
+    new Chart(ctxScore, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [{
+          data: scores,
+          borderColor: '#06B6D4',
+          backgroundColor: 'rgba(6, 182, 212, 0.08)',
+          fill: true,
+          tension: 0.3,
+          borderWidth: 2,
+          pointRadius: 3,
+        }]
       },
-      scales: {
-        x: { grid: { color: chartTheme.gridColor }, ticks: { color: chartTheme.tickColor } },
-        y: { beginAtZero: true, grid: { color: chartTheme.gridColor }, ticks: { color: chartTheme.tickColor } }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+          y: { beginAtZero: true, max: 100, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+        }
       }
-    }
-  });
+    });
+  }
 });
 </script>
 {% endif %}

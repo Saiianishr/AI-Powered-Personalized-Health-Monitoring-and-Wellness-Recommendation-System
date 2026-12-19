@@ -18,7 +18,13 @@ class HealthProfile(db.Model):
     # sedentary, lightly_active, moderately_active, very_active, extra_active
     
     dietary_preference = db.Column(db.String(30), nullable=False, default="balanced")
-    # balanced, vegetarian, vegan, keto, mediterranean, low_carb
+    # balanced, vegetarian, vegan, keto, mediterranean, low_carb, egg, non_veg
+
+    cuisine_preferences = db.Column(db.String(255), default="all")  # comma-separated e.g. 'south_indian,tamil,mediterranean'
+    disliked_foods = db.Column(db.String(255), default="")  # comma-separated disliked ingredients
+    cooking_preference = db.Column(db.String(50), default="quick")  # 'quick', 'home_cooking', 'meal_prep', 'no_cook'
+    recipe_language = db.Column(db.String(30), default="en")  # 'en', 'ta', 'hi', 'te', etc.
+    egg_preference = db.Column(db.Boolean, default=False)
     
     health_goal = db.Column(db.String(30), nullable=False, default="maintenance")
     # weight_loss, muscle_gain, maintenance, stress_reduction, cardio_endurance, healthy_sleep

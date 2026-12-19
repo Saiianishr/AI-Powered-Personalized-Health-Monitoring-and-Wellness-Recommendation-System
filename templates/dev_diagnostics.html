@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+
+{% block title %}ML & Health Connect Diagnostics (DEV ONLY) — Vitalis AI{% endblock %}
+
+{% block content %}
+<div style="max-width: 1100px; margin: 0 auto;">
+
+  <!-- DEV ONLY Banner -->
+  <div class="alert alert-warning" style="border: 2px dashed #F59E0B; background: rgba(245, 158, 11, 0.12); margin-bottom: 2rem;">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <span style="font-size: 1.8rem;">🛠️</span>
+        <div>
+          <strong style="color: #FBBF24; font-size: 1.1rem; letter-spacing: 0.05em; text-transform: uppercase;">
+            DEVELOPMENT ONLY: Health Connect & ML Pipeline Diagnostic Panel
+          </strong>
+          <p style="margin: 0.25rem 0 0 0; color: #FDE68A; font-size: 0.88rem;">
+            This diagnostic panel directly inspects the live database records, real Health Connect sync payloads, daily activity aggregates, and the exact 18-feature inference vector transmitted to the active production model.
+          </p>
+        </div>
+      </div>
+      <a href="/api/dev/diagnostics" target="_blank" class="btn btn-secondary btn-sm" style="font-family: monospace;">
+        View Raw JSON &rarr;
+      </a>
+    </div>
+  </div>
+
+  <!-- Latest Health Connect Sync Telemetry (Section 1 Diagnostic) -->
+  {% if diagnostics.latest_sync_telemetry %}
+  <div class="card" style="margin-bottom: 1.5rem; border: 1px solid rgba(245, 158, 11, 0.4); background: rgba(15, 23, 42, 0.75);">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 0.75rem;">
+      <h3 style="font-size: 1.1rem; color: #FBBF24; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+        <span>📡</span> Latest Health Connect Ingestion Telemetry
+      </h3>
+      <span class="badge" style="background: rgba(245,158,11,0.2); color: #FDE68A; font-family: monospace; font-size: 0.75rem;">
+        Audit #{{ diagnostics.latest_sync_telemetry.audit_id or 'N/A' }} | {{ diagnostics.latest_sync_telemetry.timezone_used }}
+      </span>
+    </div>
+
+    <div class="grid-3" style="gap: 1rem; margin-bottom: 1.25rem;">
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 0.85rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase;">Latest Sync Timestamp</div>
+        <div style="color: #fff; font-family: monospace; font-size: 0.95rem; font-weight: 700; margin-top: 0.25rem;">
+          {{ diagnostics.latest_sync_telemetry.last_sync_timestamp or 'No Sync Yet' }}
+        </div>
+        <div style="color: var(--text-muted); font-size: 0.75rem; margin-top: 0.2rem;">
+          {{ diagnostics.latest_sync_telemetry.records_received_in_last_sync }} received ({{ diagnostics.latest_sync_telemetry.skipped_duplicates_in_last_sync }} up to date)
+        </div>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 0.85rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase;">Steps Records Received for Today</div>
+        <div style="color: var(--accent-cyan); font-family: monospace; font-size: 1.3rem; font-weight: 800; margin-top: 0.25rem;">
+          {{ diagnostics.latest_sync_telemetry.today_step_records_count }} records
+        </div>
+        <div style="color: var(--text-muted); font-size: 0.75rem; margin-top: 0.2rem;">
+          Total steps sent: <strong style="color: var(--accent-teal);">{{ diagnostics.latest_sync_telemetry.today_total_steps_received|format_number }}</strong>
+        </div>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 0.85rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase;">Source Packages &amp; Bounds</div>
+        <div style="color: #fff; font-size: 0.85rem; font-family: monospace; margin-top: 0.25rem;">
+          {{ diagnostics.latest_sync_telemetry.today_source_packages|join(', ') or 'None for today' }}
+        </div>
+        <div style="color: var(--text-muted); font-size: 0.75rem; margin-top: 0.2rem;">
+          Time range: {{ diagnostics.latest_sync_telemetry.today_earliest_timestamp or 'N/A' }} &rarr; {{ diagnostics.latest_sync_telemetry.today_latest_timestamp or 'N/A' }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Today's Step Records Breakdown -->
+    <details>
+      <summary style="cursor: pointer; color: var(--accent-teal); font-size: 0.85rem; font-weight: 600;">
+        View Detailed Step Records Breakdown for Today ({{ diagnostics.latest_sync_telemetry.today_step_records_count }} records)
+      </summary>
+      <div style="margin-top: 0.75rem; overflow-x: auto;">
+        {% if diagnostics.latest_sync_telemetry.today_step_records_breakdown %}
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem; font-family: monospace;">
+          <thead>
+            <tr style="background: rgba(15, 23, 42, 0.8); text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1);">
+              <th style="padding: 0.4rem 0.6rem;">DB ID</th>
+              <th style="padding: 0.4rem 0.6rem;">Source Record ID</th>
+              <th style="padding: 0.4rem 0.6rem;">Source Package</th>
+              <th style="padding: 0.4rem 0.6rem;">Start Time (UTC)</th>
+              <th style="padding: 0.4rem 0.6rem;">End Time (UTC)</th>
+              <th style="padding: 0.4rem 0.6rem;">Steps</th>
+              <th style="padding: 0.4rem 0.6rem;">Provenance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in diagnostics.latest_sync_telemetry.today_step_records_breakdown %}
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">
+              <td style="padding: 0.4rem 0.6rem;">{{ r.id }}</td>
+              <td style="padding: 0.4rem 0.6rem; color: var(--accent-cyan);">{{ r.source_record_id }}</td>
+              <td style="padding: 0.4rem 0.6rem; color: #fff;">{{ r.source_app }}</td>
+              <td style="padding: 0.4rem 0.6rem; color: var(--text-muted);">{{ r.recorded_at }}</td>
+              <td style="padding: 0.4rem 0.6rem; color: var(--text-muted);">{{ r.end_time or '-' }}</td>
+              <td style="padding: 0.4rem 0.6rem; font-weight: 700; color: var(--accent-teal);">{{ r.value }}</td>
+              <td style="padding: 0.4rem 0.6rem;">
+                {% if r.is_test_artifact %}
+                <span class="badge" style="background: rgba(239,68,68,0.2); color: #FCA5A5;">Synthetic Artifact</span>
+                {% else %}
+                <span class="badge" style="background: rgba(16,185,129,0.2); color: #A7F3D0;">Authentic Device Record</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p style="margin: 0.5rem 0; color: var(--text-muted); font-size: 0.85rem;">
+          No step records in Health Connect database for today yet. Google Fit step counter will appear here once synchronized.
+        </p>
+        {% endif %}
+      </div>
+    </details>
+  </div>
+  {% endif %}
+
+
+  <!-- Primary Pipeline Status Grid -->
+  <div class="grid-4" style="margin-bottom: 1.5rem;">
+    <!-- Sync Timestamp -->
+    <div class="card" style="padding: 1.25rem;">
+      <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-teal); font-weight: 700; margin-bottom: 0.4rem;">
+        Last Health Connect Sync
+      </div>
+      <div style="font-size: 1.15rem; font-weight: 800; color: #fff;">
+        {{ diagnostics.last_health_connect_sync_at or 'Never Synced' }}
+      </div>
+      <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.3rem;">
+        Device: {{ diagnostics.device_info or 'N/A' }}
+      </div>
+    </div>
+
+    <!-- Record Count -->
+    <div class="card" style="padding: 1.25rem;">
+      <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-cyan); font-weight: 700; margin-bottom: 0.4rem;">
+        Synced DB Records
+      </div>
+      <div style="font-size: 1.6rem; font-weight: 800; color: #fff;">
+        {{ diagnostics.health_connect_records_count|format_number }}
+      </div>
+      <div style="font-size: 0.78rem; color: var(--accent-healthy); margin-top: 0.3rem;">
+        ✓ Stored in health_sync_records
+      </div>
+    </div>
+
+    <!-- Active ML Model -->
+    <div class="card" style="padding: 1.25rem;">
+      <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-indigo); font-weight: 700; margin-bottom: 0.4rem;">
+        Active Production Model
+      </div>
+      <div style="font-size: 1.15rem; font-weight: 800; color: #fff;">
+        {{ diagnostics.active_model_name }}
+      </div>
+      <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.3rem;">
+        Version: {{ diagnostics.active_model_version }} | Fallback: {{ 'YES (' + diagnostics.fallback_level + ')' if diagnostics.is_fallback else 'NO (Level 1 Active)' }}
+      </div>
+    </div>
+
+    <!-- Prediction & Confidence -->
+    <div class="card" style="padding: 1.25rem;">
+      <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-amber); font-weight: 700; margin-bottom: 0.4rem;">
+        Predicted Category
+      </div>
+      <div style="font-size: 1.15rem; font-weight: 800; color: var(--accent-amber);">
+        {{ diagnostics.predicted_recommendation_category }}
+      </div>
+      <div style="font-size: 0.78rem; color: #fff; margin-top: 0.3rem;">
+        Confidence: {{ (diagnostics.model_confidence * 100)|round(1) }}%
+      </div>
+    </div>
+  </div>
+
+  <!-- Telemetry Averages & Vitals Table -->
+  <div class="card" style="margin-bottom: 1.5rem;">
+    <h3 style="font-size: 1.1rem; color: #fff; margin-top: 0; margin-bottom: 1rem;">
+      📊 Activity Telemetry & Physiological Baselines
+    </h3>
+    <div class="grid-4" style="margin-bottom: 1rem;">
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Today's Synced Steps</div>
+        <div style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0.2rem;">{{ diagnostics.today_synced_steps|format_number }}</div>
+        <div style="font-size: 0.75rem; color: var(--accent-teal);">Date: {{ diagnostics.today_date }}</div>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">7-Day Average Steps</div>
+        <div style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0.2rem;">{{ diagnostics.seven_day_average_steps|format_number }}</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">From DailyActivity</div>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Sleep Average</div>
+        <div style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0.2rem;">{{ diagnostics.sleep_average }} h</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Recent logging window</div>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Hydration Average</div>
+        <div style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0.2rem;">{{ diagnostics.hydration_average }} L</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Recent logging window</div>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Exercise Average</div>
+        <div style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0.2rem;">{{ diagnostics.exercise_average }} m</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Daily active duration</div>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Body Mass Index (BMI)</div>
+        <div style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0.2rem;">{{ diagnostics.bmi }}</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Weight/Height²</div>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Basal Metabolic Rate (BMR)</div>
+        <div style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0.2rem;">{{ diagnostics.bmr }} kcal</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Mifflin-St Jeor formula</div>
+      </div>
+
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 1rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Consistency Score</div>
+        <div style="font-size: 1.4rem; font-weight: 800; color: #fff; margin-top: 0.2rem;">{{ (diagnostics.consistency * 100)|round(0) }}%</div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Days &ge; 4,000 steps</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature Source Provenance & Categorical Encoding -->
+  <div class="card" style="margin-bottom: 1.5rem;">
+    <h3 style="font-size: 1.1rem; color: #fff; margin-top: 0; margin-bottom: 0.75rem;">
+      🔍 Data Provenance & Categorical Encoding
+    </h3>
+    <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem;">
+      <tr style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+        <td style="padding: 0.6rem 0; color: var(--text-muted); width: 260px;">Data Source for Features:</td>
+        <td style="padding: 0.6rem 0; font-weight: 600; color: var(--accent-healthy);">{{ diagnostics.data_source_for_features }}</td>
+      </tr>
+      <tr style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+        <td style="padding: 0.6rem 0; color: var(--text-muted);">Health Goal Encoding:</td>
+        <td style="padding: 0.6rem 0; color: #fff; font-family: monospace;">{{ diagnostics.goal_activity_encoding.health_goal }}</td>
+      </tr>
+      <tr style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+        <td style="padding: 0.6rem 0; color: var(--text-muted);">Activity Level Encoding:</td>
+        <td style="padding: 0.6rem 0; color: #fff; font-family: monospace;">{{ diagnostics.goal_activity_encoding.activity_level }}</td>
+      </tr>
+      <tr style="border-bottom: 1px solid rgba(255,255,255,0.08);">
+        <td style="padding: 0.6rem 0; color: var(--text-muted);">Gender Encoding:</td>
+        <td style="padding: 0.6rem 0; color: #fff; font-family: monospace;">{{ diagnostics.goal_activity_encoding.gender }}</td>
+      </tr>
+      <tr>
+        <td style="padding: 0.6rem 0; color: var(--text-muted);">Dietary Preference Encoding:</td>
+        <td style="padding: 0.6rem 0; color: #fff; font-family: monospace;">{{ diagnostics.goal_activity_encoding.dietary_preference }}</td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- Exact 18-Feature Vector Sent to HistGradientBoostingClassifier -->
+  <div class="card" style="margin-bottom: 1.5rem;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+      <h3 style="font-size: 1.1rem; color: #fff; margin: 0;">
+        🤖 Exact 18-Feature Vector Transmitted to HistGradientBoostingClassifier
+      </h3>
+      <span class="badge badge-healthy" style="font-size: 0.75rem;">18/18 Features Aligned</span>
+    </div>
+
+    <div style="overflow-x: auto;">
+      <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+        <thead>
+          <tr style="background: rgba(15, 23, 42, 0.7); text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1);">
+            <th style="padding: 0.6rem 0.8rem; color: var(--text-muted);">#</th>
+            <th style="padding: 0.6rem 0.8rem; color: var(--text-muted);">Feature Name</th>
+            <th style="padding: 0.6rem 0.8rem; color: var(--text-muted);">Type</th>
+            <th style="padding: 0.6rem 0.8rem; color: var(--text-muted);">Exact Value Sent to Model</th>
+            <th style="padding: 0.6rem 0.8rem; color: var(--text-muted);">Data Source Origin</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% set feature_items = [
+            ('1', 'age', 'Numerical', diagnostics.exact_18_feature_vector.age, 'User Health Profile'),
+            ('2', 'height_cm', 'Numerical', diagnostics.exact_18_feature_vector.height_cm, 'User Health Profile'),
+            ('3', 'weight_kg', 'Numerical', diagnostics.exact_18_feature_vector.weight_kg, 'Profile / Synced Weight'),
+            ('4', 'bmi', 'Numerical', diagnostics.exact_18_feature_vector.bmi, 'Calculated (Weight/Height²)'),
+            ('5', 'bmr', 'Numerical', diagnostics.exact_18_feature_vector.bmr, 'Calculated (Mifflin-St Jeor)'),
+            ('6', 'avg_daily_steps', 'Numerical', diagnostics.exact_18_feature_vector.avg_daily_steps, 'Health Connect DailyActivity'),
+            ('7', 'avg_exercise_minutes', 'Numerical', diagnostics.exact_18_feature_vector.avg_exercise_minutes, 'Health Connect DailyActivity'),
+            ('8', 'avg_sleep_duration', 'Numerical', diagnostics.exact_18_feature_vector.avg_sleep_duration, 'DailyActivity (Sleep Hours)'),
+            ('9', 'avg_water_intake', 'Numerical', diagnostics.exact_18_feature_vector.avg_water_intake, 'DailyActivity (Water Liters)'),
+            ('10', 'consistency_score', 'Numerical', diagnostics.exact_18_feature_vector.consistency_score, 'Calculated (Active Days Ratio)'),
+            ('11', 'recent_wellness_score', 'Numerical', diagnostics.exact_18_feature_vector.recent_wellness_score, 'WellnessScore Model B'),
+            ('12', 'step_trend_slope', 'Numerical', diagnostics.exact_18_feature_vector.step_trend_slope, 'Linear Trend on Synced Steps'),
+            ('13', 'sleep_consistency', 'Numerical', diagnostics.exact_18_feature_vector.sleep_consistency, 'Sleep Variance Calculation'),
+            ('14', 'hydration_ratio', 'Numerical', diagnostics.exact_18_feature_vector.hydration_ratio, 'Water Intake / Weight Baseline'),
+            ('15', 'gender', 'Categorical', diagnostics.exact_18_feature_vector.gender, 'One-Hot Encoded'),
+            ('16', 'activity_level', 'Categorical', diagnostics.exact_18_feature_vector.activity_level, 'One-Hot Encoded'),
+            ('17', 'dietary_preference', 'Categorical', diagnostics.exact_18_feature_vector.dietary_preference, 'One-Hot Encoded'),
+            ('18', 'health_goal', 'Categorical', diagnostics.exact_18_feature_vector.health_goal, 'One-Hot Encoded')
+          ] %}
+
+          {% for idx, name, ftype, val, orig in feature_items %}
+          <tr style="border-bottom: 1px solid rgba(255,255,255,0.04); font-family: monospace;">
+            <td style="padding: 0.5rem 0.8rem; color: var(--text-muted);">{{ idx }}</td>
+            <td style="padding: 0.5rem 0.8rem; font-weight: 700; color: #fff;">{{ name }}</td>
+            <td style="padding: 0.5rem 0.8rem; color: {% if ftype == 'Numerical' %}var(--accent-teal){% else %}var(--accent-indigo){% endif %};">{{ ftype }}</td>
+            <td style="padding: 0.5rem 0.8rem; font-weight: 700; color: var(--accent-cyan);">{{ val }}</td>
+            <td style="padding: 0.5rem 0.8rem; color: var(--text-muted); font-family: var(--font-sans, inherit);">{{ orig }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Raw JSON Collapsible -->
+    <details style="margin-top: 1rem;">
+      <summary style="cursor: pointer; color: var(--accent-teal); font-size: 0.85rem; font-weight: 600;">
+        View Raw 18-Feature Vector JSON
+      </summary>
+      <pre style="background: rgba(15, 23, 42, 0.9); padding: 1rem; border-radius: 8px; overflow-x: auto; color: #A7F3D0; font-size: 0.8rem; margin-top: 0.5rem;">{{ diagnostics.exact_18_feature_vector|tojson(indent=2) }}</pre>
+    </details>
+  </div>
+
+</div>
+{% endblock %}

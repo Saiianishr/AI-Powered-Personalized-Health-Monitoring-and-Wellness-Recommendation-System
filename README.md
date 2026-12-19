@@ -158,6 +158,68 @@ cp .env.example .env
 
 ---
 
+## 7.1 Google OAuth — Local vs Production
+
+Vitalis AI features an environment-aware authentication architecture designed to seamlessly bridge local development and production public deployments across any client device (desktop, tablet, mobile).
+
+### Architecture Overview
+
+OAuth 2.0 requires deterministic redirect URI matching between the Google Cloud Console credentials and the authorization request constructed by your server. Vitalis AI uses the canonical environment variable `VITALIS_PUBLIC_BASE_URL` to safely generate redirect URIs, avoiding hardcoded localhost fallbacks or vulnerable Host-header guessing.
+
+### Configuration Reference
+
+#### 1. Local Development (`FLASK_ENV=development`)
+For running and testing Vitalis AI on your development workstation:
+
+```env
+FLASK_ENV=development
+VITALIS_PUBLIC_BASE_URL=http://127.0.0.1:5000
+GOOGLE_CLIENT_ID=your-google-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+```
+
+- **Application redirect URI generated:** `http://127.0.0.1:5000/auth/google/callback`
+- **Google Cloud Console Authorized redirect URI:**
+  ```text
+  http://127.0.0.1:5000/auth/google/callback
+  ```
+  *(Add `http://localhost:5000/auth/google/callback` as well if accessing via `localhost`)*
+
+#### 2. Production Deployment (`FLASK_ENV=production`)
+For real-world public deployment accessible from **ANY device** worldwide:
+
+```env
+FLASK_ENV=production
+VITALIS_PUBLIC_BASE_URL=https://YOUR-DOMAIN
+GOOGLE_CLIENT_ID=your-production-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-production-client-secret
+```
+
+- **Application redirect URI generated:** `https://YOUR-DOMAIN/auth/google/callback`
+- **Google Cloud Console Authorized redirect URI:**
+  ```text
+  https://YOUR-DOMAIN/auth/google/callback
+  ```
+
+> [!IMPORTANT]
+> **Exact Matching Required:** The redirect URI configured in your Google Cloud Console (`APIs & Services > Credentials > OAuth 2.0 Client IDs`) must **strictly and identically match** `<VITALIS_PUBLIC_BASE_URL>/auth/google/callback`, including the protocol (`https://`), domain name, port (if non-standard), and path.
+
+> [!NOTE]
+> **HTTPS Required in Production:** Production environments strictly require HTTPS. Plain HTTP schemes (`http://`) or listen addresses like `0.0.0.0` will be rejected during configuration validation with a descriptive startup error to prevent insecure token exposure.
+
+#### 3. Reverse Proxy & Platform Awareness (`ENABLE_PROXY_FIX`)
+If deploying behind a reverse proxy (e.g. Nginx, Cloudflare, AWS ALB, Render, Heroku), configure conservative proxy header handling:
+
+```env
+ENABLE_PROXY_FIX=True
+PROXY_FIX_X_FOR=1
+PROXY_FIX_X_PROTO=1
+PROXY_FIX_X_HOST=1
+```
+This ensures Flask correctly unwraps `X-Forwarded-Proto` and client IP information while maintaining complete immunity to Host-header spoofing.
+
+---
+
 ## 8. CLI Commands
 
 ### Generate 50,000+ Synthetic Records:

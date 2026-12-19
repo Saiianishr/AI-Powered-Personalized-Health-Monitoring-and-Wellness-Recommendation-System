@@ -1,0 +1,179 @@
+/**
+ * Vitalis AI — FuseButton Component Styles
+ * Adapted from React Bits FuseButton Micro-Interaction
+ * Features:
+ * - Animated outline fuse border
+ * - Crossfading labels (idle -> armed/undo -> commit)
+ * - State management (idle, armed, committed, settled)
+ * - Accessible keyboard & reduced motion support
+ */
+
+.vitalis-fuse-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  color: #f1f5f9;
+  font-family: inherit;
+  font-weight: 500;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+  vertical-align: middle;
+  padding: 0.5rem 1.15rem;
+  box-sizing: border-box;
+}
+
+.vitalis-fuse-btn:hover {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: rgba(56, 189, 248, 0.35);
+  box-shadow: 0 4px 16px rgba(6, 182, 212, 0.15);
+}
+
+.vitalis-fuse-btn:active {
+  transform: scale(0.98);
+}
+
+.vitalis-fuse-btn:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* Sizes */
+.vitalis-fuse-btn--sm {
+  padding: 0.35rem 0.85rem;
+  font-size: 0.775rem;
+  border-radius: 18px;
+}
+
+.vitalis-fuse-btn--md {
+  padding: 0.55rem 1.25rem;
+  font-size: 0.875rem;
+  border-radius: 22px;
+}
+
+.vitalis-fuse-btn--lg {
+  padding: 0.75rem 1.6rem;
+  font-size: 1rem;
+  border-radius: 26px;
+}
+
+/* SVG Outline Overlay */
+.vitalis-fuse-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.vitalis-fuse-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1.5;
+}
+
+.vitalis-fuse-indicator {
+  fill: none;
+  stroke: #10b981;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset 0.05s linear;
+  filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.75)) drop-shadow(0 0 8px rgba(6, 182, 212, 0.45));
+}
+
+.vitalis-fuse-btn--accent-amber .vitalis-fuse-indicator {
+  stroke: #f59e0b;
+  filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.75));
+}
+
+.vitalis-fuse-btn--accent-cyan .vitalis-fuse-indicator {
+  stroke: #06b6d4;
+  filter: drop-shadow(0 0 4px rgba(6, 182, 212, 0.75));
+}
+
+/* Crossfading Labels */
+.vitalis-fuse-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  z-index: 2;
+}
+
+.vitalis-fuse-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.vitalis-fuse-label--idle {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.vitalis-fuse-label--armed {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  justify-content: center;
+  color: #38bdf8;
+  font-size: 0.8em;
+}
+
+/* Armed State */
+.vitalis-fuse-btn.is-armed {
+  background: rgba(15, 23, 42, 0.95);
+  border-color: rgba(16, 185, 129, 0.4);
+}
+
+.vitalis-fuse-btn.is-armed .vitalis-fuse-label--idle {
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+}
+
+.vitalis-fuse-btn.is-armed .vitalis-fuse-label--armed {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* Committed State */
+.vitalis-fuse-btn.is-committed {
+  border-color: rgba(16, 185, 129, 0.8);
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
+}
+
+/* Paused State */
+.vitalis-fuse-btn.is-paused .vitalis-fuse-indicator {
+  filter: drop-shadow(0 0 6px #eab308);
+}
+
+/* Reduced Motion Mode */
+@media (prefers-reduced-motion: reduce) {
+  .vitalis-fuse-indicator {
+    transition: none !important;
+  }
+  .vitalis-fuse-label {
+    transition: none !important;
+  }
+  .vitalis-fuse-btn {
+    transition: none !important;
+  }
+}

@@ -89,97 +89,209 @@ class WellnessAssistantService:
         }
 
         total_acts_count = DailyActivity.query.filter_by(user_id=user_id).count()
+        actions = []
 
-        # Intent 1: "Why did my score fall / change?"
-        if any(w in query_lower for w in ["score", "why did my score", "score fall", "score drop", "score low", "score change"]):
-            if today_score:
-                subscores = [
-                    ("Activity", today_score.activity_score),
-                    ("Hydration", today_score.hydration_score),
-                    ("Sleep", today_score.sleep_score),
-                    ("Tasks", today_score.task_score),
-                    ("Consistency", today_score.consistency_score),
-                ]
-                lowest = sorted(subscores, key=lambda x: x[1])[0]
+        # Intent: Data Source telemetry
+        if any(w in query_lower for w in ["where is my data coming from", "where does my data come from", "data source", "where is my data", "source of data"]):
+            from app.models.health_source import HealthDataSource
+            source = HealthDataSource.query.filter_by(user_id=user_id, source_type="HEALTH_CONNECT").first()
+            if source and source.status == "CONNECTED":
+                last_sync = f" (last synced {source.last_sync_at.strftime('%I:%M %p')})" if source.last_sync_at else ""
                 reply = (
-                    f"Your Wellness Score for today stands at {today_score.total_score:.1f}/100. "
-                    f"Your strongest component is {sorted(subscores, key=lambda x: x[1])[-1][0]} ({sorted(subscores, key=lambda x: x[1])[-1][1]:.0f}/100), "
-                    f"while your lowest component right now is {lowest[0]} ({lowest[1]:.0f}/100). "
-                    f"If you want a quick lift before the day ends, topping up your hydration or checking off your remaining daily tasks is the easiest way to give it a boost."
+                    f"Your health data is automatically synced from your phone via Health Connect{last_sync}. "
+                    "You can also review sync status or add manual adjustments anytime in the Activity section."
                 )
             else:
                 reply = (
-                    "You haven't logged any activity today yet, so your daily wellness score is currently pending. "
+                    "Your current health information was entered manually. "
+                    "You can connect your phone via Android Health Connect (compatible with Google Fit and other health trackers) for automated tracking."
+                )
+            actions = [{"label": "View Activity", "url": "/activity", "action": "view_activity"}]
+
+        # Intent: "Why are you recommending this?" / "Why this recommendation?" / "Why hydration/sleep/activity?"
+        elif any(w in query_lower for w in ["why are you recommending", "why this recommendation", "why recommend", "why are you telling me", "why hydration", "why sleep"]):
+            if today_rec:
+                from app.services.drift_service import RoutineDriftService
+                drift_info = RoutineDriftService.detect_routine_drift(user_id=user_id, target_date=today)
+                if drift_info.get("has_drift"):
+                    signals = [d["message"] for d in drift_info.get("dimensions", []) if d.get("status") in ["lower", "higher"]]
+                    drift_context = " ".join(signals[:2])
+                    reply = f"Today's guidance focuses on {today_rec.category.replace('_', ' ')} because {drift_context}"
+                else:
+                    why_clean = today_rec.explanation.split(": ", 1)[-1] if ": " in today_rec.explanation else today_rec.explanation
+                    reply = f"Today's guidance focuses on {today_rec.category.replace('_', ' ')}: {why_clean}"
+            else:
+                reply = "I don't have enough recent data to explain today's recommendation yet. Log your day in Activity to receive a tailored focus."
+            actions = [{"label": "View Today's Focus", "url": "/plan", "action": "view_plan"}]
+
+        # Intent: "What changed this week?" / "What's different from my normal routine?" / "Routine drift"
+        elif any(w in query_lower for w in ["what changed this week", "what changed", "different from my normal", "different from normal", "routine drift", "how is my routine", "how am i doing", "progress", "insights"]):
+            from app.services.drift_service import RoutineDriftService
+            drift_info = RoutineDriftService.detect_routine_drift(user_id=user_id, target_date=today)
+            if drift_info["status"] == "insufficient_history":
+                reply = "I don't have enough recent data to answer that yet. Keep logging for a few more days so I can learn your normal routine."
+            elif drift_info["has_drift"]:
+                dims_summary = "; ".join([f"{d['name']}: {d['message']}" for d in drift_info.get("dimensions", []) if d.get("status") != "consistent"])
+                reply = f"Your routine looks different this week compared to your usual pattern: {dims_summary}."
+            else:
+                reply = "Your routine has been steady this week! Your sleep, daily movement, and hydration are all tracking closely with your normal pattern."
+            actions = [{"label": "Open Insights", "url": "/insights", "action": "open_insights"}]
+
+        # Intent 1: "Why did my score fall / change / drop?"
+        elif any(w in query_lower for w in ["score", "why did my score", "score fall", "score drop", "score low", "score change"]):
+            if not today_score:
+                reply = (
+                    "Your daily Wellness Score is currently pending because I don't have enough recent data to evaluate today's score yet. "
                     "Once you record your steps and rest on the Activity page, I will immediately calculate your breakdown."
                 )
+            else:
+                from app.services.drift_service import RoutineDriftService
+                drift_info = RoutineDriftService.detect_routine_drift(user_id=user_id, target_date=today)
+                if drift_info.get("has_drift"):
+                    lower_dims = [d["name"].lower() for d in drift_info.get("dimensions", []) if d.get("status") == "lower"]
+                    higher_dims = [d["name"].lower() for d in drift_info.get("dimensions", []) if d.get("status") == "higher"]
+                    
+                    reasons = []
+                    if lower_dims:
+                        reasons.append(f"your recent {' and '.join(lower_dims)} are lower than your usual pattern")
+                    if higher_dims:
+                        reasons.append(f"your {' and '.join(higher_dims)} improved")
+
+                    reason_str = " while ".join(reasons) if reasons else "your daily consistency shifted"
+                    reply = (
+                        f"Your Wellness Score is {today_score.total_score:.0f}/100. "
+                        f"The main shift is that {reason_str}. "
+                        "Checking off your remaining daily habits is the fastest way to give it a boost."
+                    )
+                else:
+                    subscores = [
+                        ("Activity", today_score.activity_score),
+                        ("Hydration", today_score.hydration_score),
+                        ("Sleep", today_score.sleep_score),
+                        ("Tasks", today_score.task_score),
+                        ("Consistency", today_score.consistency_score),
+                    ]
+                    lowest = sorted(subscores, key=lambda x: x[1])[0]
+                    reply = (
+                        f"Your Wellness Score today is {today_score.total_score:.0f}/100. "
+                        f"Your strongest area is {sorted(subscores, key=lambda x: x[1])[-1][0]}, "
+                        f"while {lowest[0]} ({lowest[1]:.0f}/100) has the most room for a quick boost before the day ends."
+                    )
+            actions = [{"label": "View Score Breakdown", "url": "/dashboard", "action": "view_score"}]
+
+        # Intent: "Build my day" / "Plan my day"
+        elif any(w in query_lower for w in ["build my day", "plan my day", "my day", "day flow", "daily plan"]):
+            from app.services.drift_service import RoutineDriftService
+            drift = RoutineDriftService.detect_routine_drift(user_id=user_id, target_date=today)
+            climate = "Steady"
+            if drift.get("has_drift"):
+                climate = "Shifted"
+            reply = (
+                f"I've structured your day into 5 connected stages (Morning, Midday, Afternoon, Evening, Night) "
+                f"adapted to your {climate.lower()} routine pattern. Start with your morning nourishment, maintain steady hydration midday, "
+                f"take a 20-30 min activity break this afternoon, and wind down tonight."
+            )
+            actions = [
+                {"label": "✦ Build My Day", "url": "/plan#day-timeline-container", "action": "build_day"},
+                {"label": "Open Plan", "url": "/plan", "action": "open_plan"},
+            ]
+
+        # Intent: Meal / What to eat / Specific dietary or recipe queries
+        elif any(w in query_lower for w in [
+            "what should i eat", "what to eat", "meal plan", "recipe", "recipes",
+            "vegetarian dinner", "vegetarian", "egg-based", "egg", "chicken",
+            "tamil recipe", "tamil recipes", "swap my lunch", "swap lunch", "swap breakfast",
+            "why did you suggest this meal", "why this meal"
+        ]):
+            from app.services.meal_plan_service import MealPlanService
+            plan = MealPlanService.get_today_meal_plan(user_id=user_id, target_date=today)
+            meals = plan.get("meals", {})
+
+            if "swap" in query_lower:
+                slot = "lunch" if "lunch" in query_lower else ("breakfast" if "breakfast" in query_lower else "dinner")
+                alts = MealPlanService.get_meal_alternatives(user_id=user_id, meal_type=slot, current_meal_id="")
+                alt_names = [a["name"] for a in alts[:2]]
+                reply = f"Great alternatives for your {slot}: {', or '.join(alt_names)}. You can swap meals with one click on the Plan page."
+                actions = [
+                    {"label": f"Swap {slot.title()}", "url": "/plan#meal-flow-section", "action": "swap_meal"},
+                ]
+            elif "why" in query_lower:
+                reply = f"Today's meal plan matches your routine: {plan.get('context_reason', 'Balanced daily nourishment.')}"
+                actions = [{"label": "Open Plan", "url": "/plan", "action": "open_plan"}]
+            elif "tamil" in query_lower:
+                reply = "Found healthy Tamil options: Ragi Vegetable Dosa for breakfast, Tomato Rasam with Steamed Millet for dinner. Watch step-by-step videos on the Plan page."
+                actions = [
+                    {"label": "Show Tamil Recipes", "url": "/plan#recipe-discovery-section", "action": "show_tamil_recipes"},
+                ]
+            elif "vegetarian" in query_lower:
+                dinner_name = meals.get("dinner", {}).get("name", "Moong Dal & Vegetable Khichdi")
+                reply = f"For a balanced vegetarian dinner, I recommend {dinner_name}. It's gentle on digestion and supports restorative sleep."
+                actions = [
+                    {"label": "Show Vegetarian Recipes", "url": "/plan#recipe-discovery-section", "action": "show_veg_recipes"},
+                ]
+            elif "egg" in query_lower:
+                reply = "For an energizing egg-based meal, try a Spinach & Mushroom Egg Bhurji or Hard-Boiled Eggs with black pepper."
+                actions = [
+                    {"label": "Show Egg Recipes", "url": "/plan#recipe-discovery-section", "action": "show_egg_recipes"},
+                ]
+            elif "chicken" in query_lower:
+                lunch_chick = meals.get("lunch", {}).get("name", "Grilled Lemon Herb Chicken Bowl")
+                reply = f"For high-protein lean options, I suggest {lunch_chick} or Chicken Tikka with warm phulkas."
+                actions = [
+                    {"label": "Show Chicken Recipes", "url": "/plan#recipe-discovery-section", "action": "show_chicken_recipes"},
+                ]
+            else:
+                br_name = meals.get("breakfast", {}).get("name", "Balanced Breakfast")
+                lu_name = meals.get("lunch", {}).get("name", "Wholesome Lunch")
+                di_name = meals.get("dinner", {}).get("name", "Nourishing Dinner")
+                reply = f"Today's meal plan features {br_name} for breakfast, {lu_name} for lunch, and {di_name} for dinner. {plan.get('context_reason', '')}"
+                actions = [
+                    {"label": "Open Plan", "url": "/plan", "action": "open_plan"},
+                    {"label": "Show Recipes", "url": "/plan#recipe-discovery-section", "action": "show_recipes"},
+                ]
 
         # Intent 2: "What should I focus on today?" / "What to do today?"
-        elif any(w in query_lower for w in ["focus", "what to do", "priority", "task", "today"]):
-            focus_points = []
-            if today_activity:
-                target_w = profile.target_water_liters if profile else 2.5
-                target_s = profile.target_steps if profile else 8000
-                if today_activity.water_liters < target_w:
-                    rem_w = round(target_w - today_activity.water_liters, 1)
-                    focus_points.append(f"drink ~{rem_w}L more water to hit your {target_w:.1f}L target")
-                if today_activity.steps < target_s:
-                    rem_s = target_s - today_activity.steps
-                    focus_points.append(f"accumulate ~{rem_s:,} more steps to reach your {target_s:,} daily goal")
-            else:
-                focus_points.append("log what you actually did today in the Activity tab")
+        elif any(w in query_lower for w in ["focus", "what to do", "what should i do", "priority", "task"]):
+            from app.services.recommendation_service import RecommendationService
+            focus = RecommendationService.get_focus_item(today_rec, user_id=user_id)
+            reply = f"Today's primary focus: {focus['title']} ({focus['icon']}). {focus['action']} Why? {focus['why']}"
+            actions = [
+                {"label": "✦ Build My Day", "url": "/plan#day-timeline-container", "action": "build_day"},
+                {"label": "Open Plan", "url": "/plan", "action": "open_plan"},
+            ]
 
-            incomplete_tasks = [t.title for t in today_tasks if not t.completed]
-            if incomplete_tasks:
-                focus_points.append(f"complete your daily micro-tasks ({', '.join(incomplete_tasks[:2])})")
-
-            rec_focus = today_rec.category.replace("_", " ") if today_rec else "balanced wellness"
-
-            if focus_points:
-                reply = f"Today's strategic focus is {rec_focus.title()}. Your top priorities: {'; '.join(focus_points)}. One step at a time!"
-            else:
-                reply = f"Honestly, you're crushing it today! You've met your hydration and step targets. Focus on an early wind-down and good sleep tonight."
-
-        # Intent 3: "Average sleep / steps / water this week"
-        elif any(w in query_lower for w in ["sleep", "average sleep", "sleep this week", "how much sleep", "how much did i sleep", "average steps", "steps this week", "water this week"]):
+        # Intent 3: "Average sleep / steps / water this week" / "How am I doing?" / "Progress"
+        elif any(w in query_lower for w in ["sleep", "average sleep", "sleep this week", "how much sleep", "how much did i sleep", "average steps", "steps this week", "water this week", "how am i doing", "show my progress"]):
             if not sleep_list and not steps_list:
-                reply = (
-                    "I don't have enough data recorded for you this week yet to give you actual averages. "
-                    "Log today's sleep and steps on the Activity page, and I will start calculating your weekly trends right away."
-                )
+                reply = "I don't have enough recent data to answer that yet. Log today's activity to start building your weekly averages."
+                actions = [
+                    {"label": "Open Insights", "url": "/insights", "action": "open_insights"},
+                    {"label": "View Activity", "url": "/activity", "action": "view_activity"},
+                ]
             else:
                 days_counted = len(recent_acts)
                 reply = (
-                    f"Based on your actual database entries over the past 7 days ({days_counted} day{'s' if days_counted != 1 else ''} logged): "
-                    f"you averaged {avg_steps_7d:,} steps per day, {avg_sleep_7d:.1f} hours of sleep per night, and {avg_water_7d:.1f} Liters of water. "
-                    f"{'Looking like a very solid baseline!' if avg_sleep_7d >= 7.0 else 'A little extra pillow time might do wonders.'}"
+                    f"Based on your actual entries over the past 7 days ({days_counted} day{'s' if days_counted != 1 else ''} logged): "
+                    f"you averaged {avg_steps_7d:,} steps per day, {avg_sleep_7d:.1f} hours of sleep, and {avg_water_7d:.1f}L of water."
                 )
+                actions = [{"label": "Open Insights", "url": "/insights", "action": "open_insights"}]
 
         # Intent 4: "How is my activity trending?"
         elif any(w in query_lower for w in ["trend", "trending", "how is my activity", "progress", "trajectory"]):
             if len(recent_acts) < 3:
-                reply = (
-                    f"You have {len(recent_acts)} day{'s' if len(recent_acts) != 1 else ''} recorded recently. "
-                    "That is a great start, but I need at least 3 logged days before I can calculate a real behavioral slope and trend. "
-                    "Keep logging over the next couple of days, and I'll show you exactly how you're progressing!"
-                )
+                reply = "I don't have enough recent data to answer that yet. I need at least 3 logged days to calculate a personal trend slope."
             else:
                 from app.services.report_service import ReportService
                 direction, summary = ReportService.analyze_behavioral_trends(recent_acts, [])
-                reply = (
-                    f"Your activity trajectory is currently {direction.upper()}. "
-                    f"{summary} You can also check the Progress page for a 7, 14, or 30-day visual chart."
-                )
+                reply = f"Your activity trajectory is currently {direction.upper()}. {summary}"
+                actions = [{"label": "Open Insights", "url": "/insights", "action": "open_insights"}]
 
         # Intent 5: Dietary / Meal / Nutrition questions
         elif any(w in query_lower for w in ["diet", "food", "eat", "meal", "nutrition", "calories"]):
             pref = profile.dietary_preference if profile else "balanced"
             goal = profile.health_goal if profile else "maintenance"
-            allergies = profile.allergies if (profile and profile.allergies) else None
-            allergy_note = f" (strictly filtered to exclude your allergy: {allergies})" if allergies else ""
-            reply = (
-                f"Your nutrition plan is tailored around a {pref.title()} approach supporting your goal of {goal.replace('_', ' ')}{allergy_note}. "
-                "Head over to the Recommendations tab to see your full meal breakdown, calorie estimates, and whole-food suggestions for today."
-            )
+            reply = f"Your nutrition is structured around a {pref.title()} approach supporting your {goal.replace('_', ' ')} goal. See your Plan for full meals."
+            actions = [{"label": "Open Plan", "url": "/plan", "action": "open_plan"}]
 
         # General friendly wellness reply
         else:
@@ -190,14 +302,23 @@ class WellnessAssistantService:
                     "so I don't have historical data to analyze. Once you record your first day in the Activity tab, "
                     "you can ask me about your scores, weekly sleep, trends, and daily priorities!"
                 )
+                actions = [{"label": "+ Add Activity", "url": "/activity", "action": "add_activity"}]
             else:
                 reply = (
                     f"Hi {first_name}! Over your recent logged days, your daily step average is {avg_steps_7d:,} steps and your sleep average is {avg_sleep_7d:.1f} hours. "
-                    "Feel free to ask me things like 'Why did my score change?', 'What should I focus on today?', 'How is my activity trending?', or 'What is my diet guidance?'"
+                    "Feel free to ask me things like 'What should I eat today?', 'Why did my score change?', 'What should I focus on today?', or 'Build my day'."
                 )
+                actions = [
+                    {"label": "✦ Build My Day", "url": "/plan#day-timeline-container", "action": "build_day"},
+                    {"label": "Open Plan", "url": "/plan", "action": "open_plan"},
+                ]
 
         return {
             "reply": reply,
             "disclaimer": cls.MEDICAL_DISCLAIMER,
             "grounded_data": grounded,
+            "actions": actions,
         }
+
+    # Backward compatible classmethod alias
+    handle_user_query = answer_query

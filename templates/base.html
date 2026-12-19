@@ -6,6 +6,7 @@
   <title>{% block title %}Vitalis AI — Health Monitoring & Wellness{% endblock %}</title>
   <meta name="description" content="AI-Powered Personalized Health Monitoring and Wellness Recommendation System. Track activities, receive ML recommendations, and visualize health trends.">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/components/fuse-button.css') }}">
   <!-- Chart.js for visualizations -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   {% block extra_head %}{% endblock %}
@@ -27,16 +28,15 @@
       <ul class="nav-links" id="nav-menu">
         <li><a href="{{ url_for('dashboard.index') }}" class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}" id="nav-dashboard">Dashboard</a></li>
         <li><a href="{{ url_for('activity.index') }}" class="nav-link {% if request.endpoint == 'activity.index' %}active{% endif %}" id="nav-activity">Activity</a></li>
-        <li><a href="{{ url_for('recommendations.index') }}" class="nav-link {% if request.endpoint == 'recommendations.index' %}active{% endif %}" id="nav-recommendations">Recommendations</a></li>
-        <li><a href="{{ url_for('progress.index') }}" class="nav-link {% if request.endpoint == 'progress.index' %}active{% endif %}" id="nav-progress">Progress</a></li>
-        <li><a href="{{ url_for('weekly_report.index') }}" class="nav-link {% if request.endpoint == 'weekly_report.index' %}active{% endif %}" id="nav-weekly-report">Weekly Report</a></li>
-        <li><a href="{{ url_for('dashboard.how_it_works') }}" class="nav-link {% if request.endpoint == 'dashboard.how_it_works' %}active{% endif %}" id="nav-how-it-works">How It Works</a></li>
+        <li><a href="{{ url_for('plan.index') }}" class="nav-link {% if request.endpoint and ('plan.' in request.endpoint or 'recommendations.' in request.endpoint or 'meals.' in request.endpoint) %}active{% endif %}" id="nav-plan">Plan</a></li>
+        <li><a href="{{ url_for('insights.index') }}" class="nav-link {% if request.endpoint and ('insights.' in request.endpoint or 'progress.' in request.endpoint or 'weekly_report.' in request.endpoint) %}active{% endif %}" id="nav-insights">Insights</a></li>
         {% if g.user.is_admin() %}
         <li><a href="{{ url_for('admin.index') }}" class="nav-link {% if request.endpoint and 'admin.' in request.endpoint %}active{% endif %}" style="color: var(--accent-purple);" id="nav-admin">Admin ML</a></li>
         {% endif %}
       </ul>
 
       <div class="nav-actions">
+        <a href="{{ url_for('dashboard.how_it_works') }}" class="nav-link {% if request.endpoint == 'dashboard.how_it_works' %}active{% endif %}" id="nav-how-it-works" title="How Vitalis AI Works" style="font-size: 0.85rem; padding: 0.35rem 0.65rem; color: var(--text-secondary);">How It Works</a>
         <a href="{{ url_for('profile.index') }}" 
            class="user-badge {% if request.endpoint == 'profile.index' %}active{% endif %}" 
            id="current-user-badge" 
@@ -116,6 +116,7 @@
   {% if g.user %}
   <script src="{{ url_for('static', filename='js/three.min.js') }}"></script>
   {% endif %}
+  <script src="{{ url_for('static', filename='js/components/fuse-button.js') }}"></script>
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
   {% block extra_scripts %}{% endblock %}
 </body>

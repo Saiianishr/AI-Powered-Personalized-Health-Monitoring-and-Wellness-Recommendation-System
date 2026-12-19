@@ -1,0 +1,450 @@
+{% extends "base.html" %}
+
+{% block title %}Smart Meals & Recipes — Vitalis AI{% endblock %}
+
+{% block extra_head %}
+<style>
+.meal-slot-card {
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.75) 0%, rgba(15, 23, 42, 0.9) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 1.25rem;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+  position: relative;
+}
+.meal-slot-card:hover {
+  border-color: rgba(6, 182, 212, 0.25);
+  transform: translateY(-2px);
+}
+.filter-chip {
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  transition: all 0.2s ease;
+  user-select: none;
+}
+.filter-chip.active, .filter-chip:hover {
+  background: rgba(6, 182, 212, 0.15);
+  border-color: var(--accent-cyan);
+  color: #fff;
+}
+.recipe-video-card {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.recipe-video-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+.recipe-thumb {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  background: #0f172a;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 1100px; margin: 0 auto;">
+
+  <!-- Header -->
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <div style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-teal); font-weight: 700; margin-bottom: 0.2rem;">
+        VITALIS MEAL FLOW
+      </div>
+      <h1 style="font-size: 1.85rem; font-weight: 800; color: #fff; margin: 0;">What's on Your Plate?</h1>
+      <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 0.25rem 0 0 0;">
+        Personalized daily nutrition adapted to your routine, dietary style, and activity.
+      </p>
+    </div>
+
+    <!-- Dietary Context Badge -->
+    <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; padding: 0.4rem 0.85rem; border-radius: 9999px; font-size: 0.82rem; color: #CBD5E1;">
+        Diet: <strong style="color: #fff;">{{ meal_plan.dietary_preference }}</strong> &bull; Cuisine: <strong style="color: var(--accent-cyan);">{{ meal_plan.cuisine_preference }}</strong>
+      </div>
+      <a href="{{ url_for('profile.index') }}#food-preferences" class="btn btn-secondary btn-sm" style="border-radius: 9999px; font-size: 0.78rem;">
+        Preferences ⚙
+      </a>
+    </div>
+  </div>
+
+  <!-- Context Reason Banner -->
+  <div class="card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, rgba(6, 182, 212, 0.1) 0%, rgba(30, 41, 59, 0.8) 100%); border-left: 4px solid var(--accent-cyan); padding: 1rem 1.25rem;">
+    <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
+      <span style="font-size: 1.5rem; line-height: 1;">💡</span>
+      <div>
+        <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-cyan); font-weight: 800; letter-spacing: 0.05em;">
+          TODAY'S NUTRITIONAL CONTEXT
+        </div>
+        <div style="font-size: 0.92rem; color: #E2E8F0; margin-top: 0.2rem; line-height: 1.45;">
+          {{ meal_plan.context_reason }}
+        </div>
+        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.35rem;">
+          Total Daily Target: ~{{ meal_plan.total_calories }} kcal &bull; ~{{ meal_plan.total_protein_g }}g Protein
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. TODAY'S MEAL FLOW (Breakfast, Lunch, Snack, Dinner) -->
+  <h2 style="font-size: 1.2rem; font-weight: 800; color: #fff; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between;">
+    <span>Today's Meal Plan</span>
+    <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);">{{ meal_plan.completed_count }}/4 logged</span>
+  </h2>
+
+  <div class="grid-2" style="gap: 1.25rem; margin-bottom: 2rem;">
+    {% for slot, meal in meal_plan.meals.items() %}
+      <div class="meal-slot-card" id="meal-card-{{ slot }}">
+        
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+          <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-teal); font-weight: 800;">
+            {{ slot|title }} &bull; {{ meal.prep_difficulty }}
+          </span>
+          <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 700;">
+            ~{{ meal.calories }} kcal &bull; {{ meal.protein_g }}g P
+          </span>
+        </div>
+
+        <h3 style="font-size: 1.15rem; font-weight: 700; color: #fff; margin: 0 0 0.4rem 0;">
+          {{ meal.name }}
+        </h3>
+
+        <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4; margin: 0 0 0.75rem 0;">
+          {{ meal.benefits }}
+        </p>
+
+        <!-- Key Ingredients & Substitutions (Collapsible) -->
+        <details style="font-size: 0.8rem; background: rgba(0,0,0,0.25); padding: 0.4rem 0.65rem; border-radius: 8px; margin-bottom: 0.85rem;">
+          <summary style="cursor: pointer; color: var(--accent-cyan); font-weight: 600; user-select: none;">
+            Ingredients &amp; Substitutions
+          </summary>
+          <div style="margin-top: 0.4rem; color: #CBD5E1; line-height: 1.4;">
+            <strong>Ingredients:</strong> {{ meal.ingredients|join(', ') }}<br>
+            <strong>Substitutions:</strong> {{ meal.substitutions }}
+          </div>
+        </details>
+
+        <!-- Actions -->
+        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+          <div style="display: flex; gap: 0.4rem;">
+            <button type="button" class="btn {% if meal.completed %}btn-primary{% else %}btn-secondary{% endif %} btn-sm" onclick="toggleMealCompletion('{{ slot }}', '{{ meal.name }}', this)" style="border-radius: 9999px; font-size: 0.75rem;">
+              {% if meal.completed %}✓ Had This{% else %}Had this{% endif %}
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="openMealSwapper('{{ slot }}', '{{ meal.id }}')" style="border-radius: 9999px; font-size: 0.75rem;">
+              Swap ⟳
+            </button>
+          </div>
+
+          <a href="{{ meal.youtube_search_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="border-radius: 9999px; font-size: 0.75rem; text-decoration: none;">
+            Watch Recipe ↗
+          </a>
+        </div>
+
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- 2. EXPLORE RECIPES & YOUTUBE DISCOVERY (Section 27) -->
+  <div class="card" id="recipe-search-section" style="margin-bottom: 2rem;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+      <div>
+        <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-teal); font-weight: 800;">
+          RECIPE DISCOVERY
+        </span>
+        <h2 style="font-size: 1.35rem; font-weight: 800; color: #fff; margin: 0.15rem 0 0 0;">
+          Explore Video Recipes
+        </h2>
+      </div>
+
+      <!-- Quick Search Bar -->
+      <div style="display: flex; gap: 0.4rem; min-width: 260px;">
+        <input type="text" id="recipe-search-input" placeholder="Search dish (e.g. Dosa, Paneer, Chicken Tikka)..." style="flex: 1; padding: 0.4rem 0.75rem; border-radius: 9999px; background: rgba(15, 23, 42, 0.6); border: 1px solid #334155; color: #fff; font-size: 0.82rem;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="performRecipeSearch()" style="border-radius: 9999px; padding: 0.4rem 0.9rem;">
+          Search
+        </button>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div style="display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1.25rem;">
+      <!-- Dietary Filters -->
+      <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+        <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700; width: 65px;">DIET:</span>
+        <span class="filter-chip active" data-filter="diet" data-value="" onclick="setFilter(this)">All</span>
+        <span class="filter-chip" data-filter="diet" data-value="vegetarian" onclick="setFilter(this)">Vegetarian</span>
+        <span class="filter-chip" data-filter="diet" data-value="vegan" onclick="setFilter(this)">Vegan</span>
+        <span class="filter-chip" data-filter="diet" data-value="egg" onclick="setFilter(this)">Egg</span>
+        <span class="filter-chip" data-filter="diet" data-value="chicken" onclick="setFilter(this)">Chicken</span>
+        <span class="filter-chip" data-filter="diet" data-value="fish" onclick="setFilter(this)">Fish</span>
+        <span class="filter-chip" data-filter="diet" data-value="seafood" onclick="setFilter(this)">Seafood</span>
+      </div>
+
+      <!-- Cuisine Filters -->
+      <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+        <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700; width: 65px;">CUISINE:</span>
+        <span class="filter-chip active" data-filter="cuisine" data-value="" onclick="setFilter(this)">All</span>
+        <span class="filter-chip" data-filter="cuisine" data-value="south_indian" onclick="setFilter(this)">South Indian</span>
+        <span class="filter-chip" data-filter="cuisine" data-value="tamil" onclick="setFilter(this)">Tamil</span>
+        <span class="filter-chip" data-filter="cuisine" data-value="north_indian" onclick="setFilter(this)">North Indian</span>
+        <span class="filter-chip" data-filter="cuisine" data-value="mediterranean" onclick="setFilter(this)">Mediterranean</span>
+        <span class="filter-chip" data-filter="cuisine" data-value="asian" onclick="setFilter(this)">Asian</span>
+      </div>
+
+      <!-- Language Filters -->
+      <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+        <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700; width: 65px;">LANGUAGE:</span>
+        <span class="filter-chip active" data-filter="lang" data-value="en" onclick="setFilter(this)">English</span>
+        <span class="filter-chip" data-filter="lang" data-value="ta" onclick="setFilter(this)">Tamil</span>
+        <span class="filter-chip" data-filter="lang" data-value="hi" onclick="setFilter(this)">Hindi</span>
+        <span class="filter-chip" data-filter="lang" data-value="te" onclick="setFilter(this)">Telugu</span>
+      </div>
+    </div>
+
+    <!-- Recipe Results Grid -->
+    <div id="recipe-results-grid" class="grid-3" style="gap: 1rem;">
+      {% if initial_recipes and initial_recipes.videos %}
+        {% for v in initial_recipes.videos %}
+          <div class="recipe-video-card">
+            <img src="{{ v.thumbnail }}" alt="{{ v.title }}" class="recipe-thumb" loading="lazy">
+            <div style="padding: 0.85rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+              <div>
+                <div style="font-size: 0.7rem; color: var(--accent-cyan); font-weight: 700; text-transform: uppercase; margin-bottom: 0.2rem;">
+                  {{ v.channel }}
+                </div>
+                <div style="font-size: 0.88rem; font-weight: 700; color: #fff; line-height: 1.35; margin-bottom: 0.4rem;">
+                  {{ v.title }}
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 0.75rem;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="reportNotMyTaste('{{ v.title }}', this)" style="border-radius: 9999px; font-size: 0.7rem; padding: 0.2rem 0.55rem;">
+                  Not my taste
+                </button>
+                <a href="{{ v.video_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="border-radius: 9999px; font-size: 0.72rem; text-decoration: none;">
+                  Watch ↗
+                </a>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <!-- Search Fallback Card -->
+        <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; background: rgba(15, 23, 42, 0.5); border-radius: 12px;">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem;">🍳</div>
+          <h4 style="font-size: 1.1rem; color: #fff; margin-bottom: 0.35rem;">Explore Recipes on YouTube</h4>
+          <p style="font-size: 0.85rem; color: var(--text-secondary); max-width: 500px; margin: 0 auto 1rem auto;">
+            Vitalis has pre-constructed your personalized search query matching your dietary and regional preferences.
+          </p>
+          <a href="{{ initial_recipes.search_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="border-radius: 9999px; padding: 0.5rem 1.25rem;">
+            Find Recipes on YouTube ↗
+          </a>
+        </div>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <!-- Safety & Allergen Disclaimer -->
+  <div style="text-align: center; padding: 1.25rem; font-size: 0.78rem; color: var(--text-muted); line-height: 1.5; border-top: 1px solid rgba(255, 255, 255, 0.06);">
+    <strong style="color: #CBD5E1;">Wellness Food Guidance:</strong> Vitalis AI meal suggestions are intended for healthy lifestyle inspiration and general nourishment. They do not constitute clinical dietetic prescriptions or medical treatment. Always verify ingredients and cross-contamination warnings according to your individual allergies and health requirements.
+  </div>
+
+</div>
+
+<!-- Modal: Meal Swapper Drawer -->
+<div id="swapper-modal" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); z-index: 1000; align-items: center; justify-content: center; padding: 1rem;">
+  <div style="background: #1E293B; border: 1px solid #334155; border-radius: 16px; max-width: 550px; width: 100%; padding: 1.5rem; position: relative;">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem;">
+      <h3 id="swapper-title" style="font-size: 1.2rem; font-weight: 800; color: #fff; margin: 0;">Swap Meal</h3>
+      <button type="button" onclick="closeSwapper()" style="background: none; border: none; color: #94A3B8; font-size: 1.25rem; cursor: pointer;">&times;</button>
+    </div>
+    <div id="swapper-alternatives-list" style="display: flex; flex-direction: column; gap: 0.75rem; max-height: 400px; overflow-y: auto;">
+      <div style="color: var(--text-muted); text-align: center; padding: 2rem;">Finding alternatives...</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let currentFilter = { diet: '', cuisine: '', lang: 'en' };
+
+function setFilter(el) {
+  const type = el.getAttribute('data-filter');
+  const val = el.getAttribute('data-value');
+  document.querySelectorAll(`[data-filter="${type}"]`).forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  currentFilter[type] = val;
+  performRecipeSearch();
+}
+
+async function performRecipeSearch() {
+  const q = document.getElementById('recipe-search-input').value.trim();
+  const params = new URLSearchParams({
+    q: q,
+    diet: currentFilter.diet,
+    cuisine: currentFilter.cuisine,
+    lang: currentFilter.lang
+  });
+
+  const grid = document.getElementById('recipe-results-grid');
+  grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: #94a3b8;">Discovering matching recipes...</div>';
+
+  try {
+    const res = await fetch(`/api/recipes/search?${params.toString()}`);
+    const data = await res.json();
+    grid.innerHTML = '';
+
+    if (data.videos && data.videos.length > 0) {
+      data.videos.forEach(v => {
+        const card = document.createElement('div');
+        card.className = 'recipe-video-card';
+        card.innerHTML = `
+          <img src="${v.thumbnail}" alt="${v.title}" class="recipe-thumb" loading="lazy">
+          <div style="padding: 0.85rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+              <div style="font-size: 0.7rem; color: var(--accent-cyan); font-weight: 700; text-transform: uppercase; margin-bottom: 0.2rem;">
+                ${v.channel}
+              </div>
+              <div style="font-size: 0.88rem; font-weight: 700; color: #fff; line-height: 1.35; margin-bottom: 0.4rem;">
+                ${v.title}
+              </div>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 0.75rem;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="reportNotMyTaste('${v.title.replace(/'/g, "\\'")}', this)" style="border-radius: 9999px; font-size: 0.7rem; padding: 0.2rem 0.55rem;">
+                Not my taste
+              </button>
+              <a href="${v.video_url}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="border-radius: 9999px; font-size: 0.72rem; text-decoration: none;">
+                Watch ↗
+              </a>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    } else {
+      grid.innerHTML = `
+        <div style="grid-column: 1 / -1; text-align: center; padding: 2rem; background: rgba(15, 23, 42, 0.5); border-radius: 12px;">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem;">🍳</div>
+          <h4 style="font-size: 1.1rem; color: #fff; margin-bottom: 0.35rem;">Find Recipes on YouTube</h4>
+          <p style="font-size: 0.85rem; color: var(--text-secondary); max-width: 500px; margin: 0 auto 1rem auto;">
+            Explore curated recipe videos directly on YouTube matching "${data.query}".
+          </p>
+          <a href="${data.search_url}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="border-radius: 9999px; padding: 0.5rem 1.25rem;">
+            Explore on YouTube ↗
+          </a>
+        </div>
+      `;
+    }
+  } catch (err) {
+    grid.innerHTML = '<div style="grid-column: 1 / -1; text-align: center; padding: 2rem; color: #ef4444;">Unable to load recipes right now. Please try again.</div>';
+  }
+}
+
+async function toggleMealCompletion(slot, name, btn) {
+  try {
+    const res = await fetch('/api/meals/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meal_type: slot, meal_name: name })
+    });
+    const data = await res.json();
+    if (data.completed) {
+      btn.innerText = '✓ Had This';
+      btn.classList.remove('btn-secondary');
+      btn.classList.add('btn-primary');
+    } else {
+      btn.innerText = 'Had this';
+      btn.classList.remove('btn-primary');
+      btn.classList.add('btn-secondary');
+    }
+  } catch (e) {
+    console.warn('Completion toggle failed:', e);
+  }
+}
+
+async function openMealSwapper(slot, currentId) {
+  const modal = document.getElementById('swapper-modal');
+  const title = document.getElementById('swapper-title');
+  const list = document.getElementById('swapper-alternatives-list');
+  title.innerText = `Swap ${slot.charAt(0).toUpperCase() + slot.slice(1)}`;
+  list.innerHTML = '<div style="color: var(--text-muted); text-align: center; padding: 2rem;">Finding alternatives...</div>';
+  modal.style.display = 'flex';
+
+  try {
+    const res = await fetch('/api/meals/swap', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meal_type: slot, current_meal_id: currentId })
+    });
+    const data = await res.json();
+    list.innerHTML = '';
+    if (data.alternatives && data.alternatives.length > 0) {
+      data.alternatives.forEach(alt => {
+        const item = document.createElement('div');
+        item.style = 'background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; padding: 0.85rem; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;';
+        item.innerHTML = `
+          <div>
+            <div style="font-weight: 700; color: #fff; font-size: 0.95rem;">${alt.name}</div>
+            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem;">
+              ~${alt.calories} kcal &bull; ${alt.prep_difficulty}
+            </div>
+          </div>
+          <div style="display: flex; gap: 0.4rem;">
+            <a href="${alt.youtube_search_url}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="border-radius: 9999px; font-size: 0.72rem;">
+              Recipe ↗
+            </a>
+            <button type="button" class="btn btn-primary btn-sm" onclick="useAlternative('${slot}', '${alt.name.replace(/'/g, "\\'")}', ${alt.calories})" style="border-radius: 9999px; font-size: 0.72rem;">
+              Use This
+            </button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    } else {
+      list.innerHTML = '<div style="color: var(--text-muted); text-align: center; padding: 1.5rem;">No further alternatives available.</div>';
+    }
+  } catch (err) {
+    list.innerHTML = '<div style="color: #ef4444; text-align: center; padding: 1.5rem;">Could not load alternatives.</div>';
+  }
+}
+
+function useAlternative(slot, name, calories) {
+  const card = document.getElementById(`meal-card-${slot}`);
+  if (card) {
+    card.querySelector('h3').innerText = name;
+  }
+  closeSwapper();
+}
+
+function closeSwapper() {
+  document.getElementById('swapper-modal').style.display = 'none';
+}
+
+async function reportNotMyTaste(title, btn) {
+  try {
+    await fetch('/api/meals/interaction', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'not_my_taste', recipe_title: title })
+    });
+    btn.innerText = 'Noted ✓';
+    btn.disabled = true;
+  } catch (e) {
+    console.warn('Interaction feedback failed:', e);
+  }
+}
+</script>
+{% endblock %}

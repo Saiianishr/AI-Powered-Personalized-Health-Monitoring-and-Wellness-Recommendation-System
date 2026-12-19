@@ -1046,6 +1046,15 @@ void main() {
         const data = await res.json();
         loadingBubble.innerHTML = `
           <div>${data.reply}</div>
+          ${data.actions && data.actions.length > 0 ? `
+            <div style="display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.6rem;">
+              ${data.actions.map(act => `
+                <a href="${act.url}" class="btn btn-secondary btn-sm" style="border-radius: 9999px; font-size: 0.72rem; padding: 0.25rem 0.65rem; text-decoration: none; display: inline-flex; align-items: center;">
+                  ${act.label}
+                </a>
+              `).join('')}
+            </div>
+          ` : ''}
           ${data.disclaimer ? `<div style="font-size: 0.72rem; color: #94a3b8; margin-top: 0.4rem; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 0.3rem;">${data.disclaimer}</div>` : ''}
         `;
       } catch (err) {

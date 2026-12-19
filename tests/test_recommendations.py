@@ -56,3 +56,7 @@ def test_toggle_task_completion(authenticated_client, test_user, app):
     with app.app_context():
         updated_task = DailyTask.query.get(task_id)
         assert updated_task.completed != initial_status
+
+    # Also test new unified Plan route
+    res_plan = authenticated_client.post(f"/plan/tasks/{task_id}/toggle", follow_redirects=True)
+    assert res_plan.status_code == 200

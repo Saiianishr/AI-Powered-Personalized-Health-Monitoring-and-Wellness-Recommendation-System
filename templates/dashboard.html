@@ -2,122 +2,516 @@
 
 {% block title %}Dashboard — Vitalis AI{% endblock %}
 
+{% block extra_head %}
+<style>
+/* Modern Living Interface & React-Bits Inspired Styles */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+}
+.spotlight-card:hover {
+  border-color: rgba(6, 182, 212, 0.25);
+  box-shadow: 0 12px 30px -10px rgba(6, 182, 212, 0.15);
+}
+.climate-pulse {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+@keyframes pulse-ring {
+  0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+  70% { transform: scale(1.1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+  100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+/* Timeline Day Flow */
+.day-timeline {
+  position: relative;
+  padding-left: 2rem;
+  margin: 1.5rem 0;
+}
+.day-timeline::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--accent-cyan) 0%, var(--accent-teal) 50%, var(--accent-indigo) 100%);
+  opacity: 0.35;
+}
+.timeline-item {
+  position: relative;
+  margin-bottom: 1.25rem;
+}
+.timeline-dot {
+  position: absolute;
+  left: -2rem;
+  top: 14px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #0F172A;
+  border: 2px solid var(--accent-cyan);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  z-index: 2;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.timeline-item:hover .timeline-dot {
+  transform: scale(1.15);
+  border-color: #fff;
+}
+.timeline-card {
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  padding: 0.9rem 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.timeline-card:hover {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Build My Day Animation sequence */
+.build-steps-track {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding: 0.5rem 0;
+  scrollbar-width: none;
+}
+.build-step-pill {
+  padding: 0.3rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: all 0.3s ease;
+}
+.build-step-pill.active {
+  background: rgba(6, 182, 212, 0.15);
+  border-color: var(--accent-cyan);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .climate-pulse { animation: none !important; }
+  .spotlight-card:hover { transform: none !important; }
+}
+</style>
+{% endblock %}
+
 {% block content %}
-<!-- Welcome Header & Quick Action -->
-<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+
+<!-- Top Header & Connection State -->
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
   <div>
-    <h1 style="font-size: 1.85rem; font-weight: 800;">Welcome back, {{ user.name.split(' ')[0] }}</h1>
-    <p style="color: var(--text-secondary); font-size: 0.92rem; margin-top: 0.2rem;">
-      {{ today.strftime('%A, %B %d, %Y') }} &bull; Personalized Wellness & Health Cockpit
+    <div style="display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.2rem;">
+      <span style="font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-teal); font-weight: 700;">
+        {{ today.strftime('%A, %B %d') }}
+      </span>
+      {% if user.is_demo %}
+        <span class="badge" style="background: rgba(148, 163, 184, 0.12); border: 1px solid rgba(148, 163, 184, 0.3); color: #94A3B8; font-size: 0.68rem; padding: 0.15rem 0.5rem; border-radius: 9999px;">
+          Demo data &bull; simulated
+        </span>
+      {% endif %}
+    </div>
+    <h1 style="font-size: 1.85rem; font-weight: 800; color: #fff; margin: 0; line-height: 1.2;">
+      {% set hour = today.strftime('%H')|int %}
+      {% if hour < 12 %}Good morning{% elif hour < 17 %}Good afternoon{% else %}Good evening{% endif %}, {{ user.name.split(' ')[0] }}
+    </h1>
+    <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 0.3rem 0 0 0;">
+      Your routine has been <strong style="color: {{ wellness_climate.color }};">{{ wellness_climate.label|lower }}</strong> today.
     </p>
   </div>
-  <div style="display: flex; align-items: center; gap: 0.8rem;">
-    <a href="{{ url_for('activity.index') }}" class="btn btn-primary btn-sm" id="btn-quick-log">
-      {% if has_today_activity %}Update Today's Activity{% else %}+ Log Today's Activity{% endif %}
+
+  <!-- Connection Status Pill & Actions -->
+  <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+    <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(30, 41, 59, 0.7); border: 1px solid #334155; padding: 0.4rem 0.85rem; border-radius: 9999px; font-size: 0.82rem;">
+      {% if health_connection and health_connection.connected %}
+        <span style="width: 8px; height: 8px; border-radius: 50%; background: #10B981; display: inline-block;"></span>
+        <span style="color: #F8FAFC; font-weight: 600;">Health data: Connected ✓</span>
+        {% if health_connection.last_sync_formatted %}
+          <span style="color: #94A3B8; font-size: 0.75rem;">&bull; {{ health_connection.last_sync_formatted }}</span>
+        {% endif %}
+      {% else %}
+        <span style="width: 8px; height: 8px; border-radius: 50%; background: #94A3B8; display: inline-block;"></span>
+        <span style="color: #CBD5E1;">Health data: Not connected</span>
+        <a href="{{ url_for('profile.index') }}#connected-data" style="color: var(--accent-cyan); text-decoration: none; font-weight: 600; margin-left: 0.25rem;">Connect &rarr;</a>
+      {% endif %}
+    </div>
+
+    <a href="{{ url_for('activity.index') }}" class="btn btn-secondary btn-sm" id="btn-quick-log" style="border-radius: 9999px;">
+      {% if has_today_activity %}Update Today{% else %}+ Add manually{% endif %}
     </a>
   </div>
 </div>
 
-<!-- 1. WELLNESS SCORE (Top Priority Hierarchy) -->
-<div class="card" id="wellness-score-card" style="margin-bottom: 1.75rem;">
-  <div class="card-header">
-    <span class="card-title">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-teal)" stroke-width="2.5"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-      Wellness Score
-    </span>
-    <span class="badge badge-info" style="text-transform: none;">Behavioral Index</span>
+{% if not has_today_activity %}
+<div class="empty-state-notice" style="margin-bottom: 1.25rem; background: rgba(30, 41, 59, 0.7); border: 1px dashed rgba(255, 255, 255, 0.15); border-radius: 12px; padding: 0.85rem 1.25rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+  <div>
+    <span class="badge badge-warning" style="font-size: 0.72rem; margin-bottom: 0.2rem; display: inline-block;">Awaiting today's log</span>
+    <p style="margin: 0; font-size: 0.88rem; color: var(--text-secondary);">Start logging your daily activity to generate your personalized wellness score.</p>
   </div>
+  <a href="{{ url_for('activity.index') }}" class="btn btn-primary btn-sm" style="border-radius: 9999px;">+ Log Now</a>
+</div>
+{% endif %}
 
-  {% if total_activity_count == 0 and not has_today_activity %}
-    <!-- Empty Data Experience for Brand New User (Requirement 11) -->
-    <div style="display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; padding: 1.25rem 0.5rem;">
-      <div style="width: 80px; height: 80px; border-radius: 50%; background: rgba(6, 182, 212, 0.1); border: 2px dashed var(--accent-cyan); display: flex; align-items: center; justify-content: center; color: var(--accent-cyan); font-size: 1.4rem; font-weight: 700;">
-        --
-      </div>
-      <div style="flex: 1; min-width: 260px;">
-        <h3 style="font-size: 1.2rem; color: #fff; margin-bottom: 0.35rem;">Not enough data yet</h3>
-        <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.45; margin-bottom: 0.75rem;">
-          Start logging your daily activity to generate your personalized wellness score. Your score evaluates 5 dimensions: Activity, Hydration, Sleep, Tasks, and Consistency.
-        </p>
-        <a href="{{ url_for('activity.index') }}" class="btn btn-primary btn-sm">Log Your First Day</a>
-      </div>
-    </div>
-  {% else %}
-    <div class="score-display-card" style="margin-bottom: 1.25rem;">
-      <div class="score-circle" style="--score-pct: {{ score.total_score if score else 0 }};">
-        <div class="score-circle-inner">
-          <div class="score-number">{{ score.total_score|int if score else '--' }}</div>
-          <div class="score-label">/ 100</div>
+<!-- 1. LIVING DASHBOARD HERO & CLIMATE COCKPIT -->
+<div class="spotlight-card card" id="hero-cockpit-card" style="margin-bottom: 1.5rem; padding: 1.25rem;">
+  <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1.25rem;">
+    
+    <!-- Score Circle & Main Label -->
+    <div style="display: flex; align-items: center; gap: 1.15rem;">
+      <div style="width: 76px; height: 76px; border-radius: 50%; background: conic-gradient(#10B981 {{ (wellness_summary.score / 100.0) * 360 }}deg, rgba(255,255,255,0.06) 0deg); display: flex; align-items: center; justify-content: center; position: relative;">
+        <div style="width: 62px; height: 62px; border-radius: 50%; background: #0F172A; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+          <div style="font-size: 1.5rem; font-weight: 800; color: #fff; line-height: 1;">{{ wellness_summary.score }}</div>
+          <div style="font-size: 0.6rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-top: 2px;">SCORE</div>
         </div>
       </div>
-
-      <div style="flex: 1;">
-        <h3 style="font-size: 1.2rem; margin-bottom: 0.3rem;">
-          {% if score %}
-            {% if score.total_score >= 80 %}Optimal Behavioral Momentum
-            {% elif score.total_score >= 60 %}Solid Daily Consistency
-            {% else %}Building Baseline Habit Momentum{% endif %}
-          {% else %}Awaiting Today's Activity Log{% endif %}
-        </h3>
-        <p style="font-size: 0.85rem; color: var(--text-secondary); line-height: 1.4;">
-          {% if has_today_activity %}
-            Calculated from 5 behavioral dimensions: Activity (25%), Hydration (20%), Sleep (20%), Tasks (20%), and Consistency (15%).
-          {% else %}
-            You haven't logged today's metrics yet. Previous days' consistency remains reflected in your baseline.
-          {% endif %}
+      <div>
+        <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 700;">WELLNESS TODAY</div>
+        <h2 style="font-size: 1.3rem; font-weight: 700; color: #fff; margin: 0.15rem 0;">{{ wellness_summary.label }}</h2>
+        <p style="font-size: 0.82rem; color: var(--text-secondary); margin: 0; line-height: 1.3;">
+          {{ wellness_summary.sublabel }}
         </p>
       </div>
     </div>
 
-    <!-- Dimension Subscores -->
-    <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; text-align: center; border-top: 1px solid var(--border-color); padding-top: 1rem;">
-      <div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Activity</div>
-        <div style="font-size: 1.1rem; font-weight: 700; color: #fff;">{{ score.activity_score|int if score else '--' }}</div>
+    <!-- Wellness Climate Indicator -->
+    <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255, 255, 255, 0.08); padding: 0.75rem 1.1rem; border-radius: 14px; min-width: 220px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.25rem;">
+        <span style="font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 700;">TODAY'S CLIMATE</span>
+        <span class="climate-pulse" style="background: {{ wellness_climate.color }};"></span>
       </div>
-      <div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Hydration</div>
-        <div style="font-size: 1.1rem; font-weight: 700; color: #fff;">{{ score.hydration_score|int if score else '--' }}</div>
+      <div style="font-size: 1.05rem; font-weight: 800; color: {{ wellness_climate.color }};">
+        {{ wellness_climate.label }}
       </div>
-      <div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Sleep</div>
-        <div style="font-size: 1.1rem; font-weight: 700; color: #fff;">{{ score.sleep_score|int if score else '--' }}</div>
-      </div>
-      <div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Tasks</div>
-        <div style="font-size: 1.1rem; font-weight: 700; color: #fff;">{{ score.task_score|int if score else '--' }}</div>
-      </div>
-      <div>
-        <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Consistency</div>
-        <div style="font-size: 1.1rem; font-weight: 700; color: #fff;">{{ score.consistency_score|int if score else '--' }}</div>
+      <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.15rem;">
+        {{ wellness_climate.description }}
       </div>
     </div>
+
+    <!-- Hero Actions: Build My Day & Open Plan -->
+    <div style="display: flex; flex-direction: column; gap: 0.5rem; min-width: 170px;">
+      <button type="button" class="btn btn-primary btn-sm" id="btn-build-my-day" onclick="toggleBuildMyDay()" style="border-radius: 9999px; padding: 0.55rem 1.1rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;">
+        <span>✦</span> BUILD MY DAY
+      </button>
+      <a href="{{ url_for('plan.index') }}" class="btn btn-secondary btn-sm" style="border-radius: 9999px; padding: 0.45rem 1rem; font-weight: 600; text-align: center;">
+        ✦ Open Plan
+      </a>
+    </div>
+
+  </div>
+
+  <!-- 4 Contributing Dimension Chips -->
+  <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.15rem; padding-top: 0.85rem; border-top: 1px solid rgba(255, 255, 255, 0.06);">
+    {% for dim in wellness_summary.dimensions %}
+      <div style="background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(255, 255, 255, 0.06); padding: 0.35rem 0.75rem; border-radius: 9999px; display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.75rem;">
+        <span style="color: var(--text-muted); font-weight: 600;">{{ dim.name }}:</span>
+        <span style="font-weight: 700; color: {% if dim.color == 'good' %}#10B981{% elif dim.color == 'steady' %}#06B6D4{% elif dim.color == 'attention' %}#F59E0B{% else %}#94A3B8{% endif %};">
+          {{ dim.status }}
+        </span>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- 2. "BUILD MY DAY" INTERACTIVE DAY FLOW (Expands on Click / Active View) -->
+<div class="card" id="day-flow-section" style="margin-bottom: 1.5rem; border-left: 4px solid var(--accent-cyan);">
+  
+  <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem;">
+    <div>
+      <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-cyan); font-weight: 800;">
+        YOUR DAY FLOW &bull; ADAPTIVE TIMELINE
+      </span>
+      <h3 style="font-size: 1.25rem; font-weight: 800; color: #fff; margin: 0.15rem 0 0 0;">
+        Today's Connected Rhythm
+      </h3>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <span style="font-size: 0.78rem; color: var(--text-muted);">{{ meal_plan.completed_count }}/4 completed</span>
+      <a href="{{ url_for('plan.index') }}" class="btn btn-secondary btn-sm" style="border-radius: 9999px; font-size: 0.75rem;">
+        Open Full Plan &rarr;
+      </a>
+    </div>
+  </div>
+
+  <!-- Animated Pipeline Flow Indicator -->
+  <div class="build-steps-track" id="build-steps-track">
+    <span class="build-step-pill active">USER DATA</span>
+    <span style="color: var(--text-muted); font-size: 0.7rem;">&rarr;</span>
+    <span class="build-step-pill active">ROUTINE</span>
+    <span style="color: var(--text-muted); font-size: 0.7rem;">&rarr;</span>
+    <span class="build-step-pill active">GOALS</span>
+    <span style="color: var(--text-muted); font-size: 0.7rem;">&rarr;</span>
+    <span class="build-step-pill active">TODAY'S STATE</span>
+    <span style="color: var(--text-muted); font-size: 0.7rem;">&rarr;</span>
+    <span class="build-step-pill active">MEALS</span>
+    <span style="color: var(--text-muted); font-size: 0.7rem;">&rarr;</span>
+    <span class="build-step-pill active">MOVEMENT</span>
+    <span style="color: var(--text-muted); font-size: 0.7rem;">&rarr;</span>
+    <span class="build-step-pill active">RECOVERY</span>
+    <span style="color: var(--text-muted); font-size: 0.7rem;">&rarr;</span>
+    <span class="build-step-pill active" style="border-color: #10B981; color: #10B981;">YOUR PLAN ✓</span>
+  </div>
+
+  <!-- Visual Timeline -->
+  <div class="day-timeline">
+    {% for item in day_flow %}
+      <div class="timeline-item">
+        <div class="timeline-dot" style="{% if item.completed %}background: #10B981; border-color: #10B981; color: #fff;{% endif %}">
+          {% if item.completed %}✓{% else %}{{ loop.index }}{% endif %}
+        </div>
+
+        <div class="timeline-card">
+          <div style="flex: 1; min-width: 200px;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem;">
+              <span style="font-size: 0.72rem; color: var(--accent-teal); font-weight: 800; letter-spacing: 0.05em;">
+                {{ item.time }} &bull; {{ item.stage }}
+              </span>
+              {% if item.calories %}
+                <span style="font-size: 0.7rem; color: var(--text-muted);">&bull; ~{{ item.calories }} kcal</span>
+              {% endif %}
+            </div>
+            <div style="font-size: 0.95rem; font-weight: 700; color: #fff;">
+              {{ item.subtitle }}
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
+            {% if item.type == 'meal' %}
+              <button type="button" class="btn btn-secondary btn-sm" onclick="toggleMealDone('{{ item.slot }}', '{{ item.subtitle }}', this)" style="border-radius: 9999px; font-size: 0.75rem;">
+                {% if item.completed %}✓ Completed{% else %}Had this{% endif %}
+              </button>
+              <button 
+                class="vitalis-fuse-btn vitalis-fuse-btn--sm"
+                data-fuse-btn="youtube"
+                data-url="{{ item.action_url }}"
+                data-label-idle="Watch Recipe ↗"
+                data-label-armed="Opening... (Esc)"
+                data-label-commit="Opening YouTube ↗"
+                title="Watch on YouTube">
+                Watch Recipe ↗
+              </button>
+            {% else %}
+              <a href="{{ item.action_url }}" class="btn btn-secondary btn-sm" style="border-radius: 9999px; font-size: 0.75rem;">
+                {{ item.action_label }} &rarr;
+              </a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+
+</div>
+
+<!-- 3. TODAY'S FOCUS & ONE SMALL WIN -->
+<div class="grid-main-side" style="margin-bottom: 1.5rem;">
+  
+  <!-- One Thing to Focus On Hero Card -->
+  <div class="spotlight-card card" id="todays-focus-card" style="border-left: 4px solid var(--accent-teal);">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+      <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-teal); font-weight: 800;">
+        TODAY'S FOCUS
+      </span>
+      <span class="badge badge-info" style="font-size: 0.72rem;">Priority</span>
+    </div>
+
+    <div style="display: flex; align-items: flex-start; gap: 1rem;">
+      <div style="font-size: 2rem; line-height: 1; padding: 0.4rem; background: rgba(16, 185, 129, 0.1); border-radius: 12px;">
+        {{ todays_focus.icon }}
+      </div>
+      <div style="flex: 1;">
+        <h3 style="font-size: 1.15rem; font-weight: 700; color: #fff; margin: 0 0 0.3rem 0;">
+          {{ todays_focus.title }}
+        </h3>
+        <p style="font-size: 0.92rem; color: var(--text-primary); margin: 0 0 0.75rem 0; line-height: 1.45;">
+          {{ todays_focus.action }}
+        </p>
+
+        <!-- Expandable "Why this?" -->
+        <details style="font-size: 0.82rem; color: var(--text-secondary); background: rgba(0, 0, 0, 0.2); padding: 0.5rem 0.75rem; border-radius: 8px; margin-bottom: 0.75rem;">
+          <summary style="cursor: pointer; color: var(--accent-cyan); font-weight: 600; user-select: none;">
+            Why this?
+          </summary>
+          <div style="margin-top: 0.4rem; line-height: 1.4; color: #E2E8F0;">
+            {{ todays_focus.why }}
+          </div>
+        </details>
+
+        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+          <a href="{{ url_for('plan.index') }}" class="btn btn-secondary btn-sm" style="border-radius: 9999px; font-size: 0.75rem;">
+            ✦ Open Today's Plan
+          </a>
+          <a href="{{ url_for('plan.index') }}#meal-flow-section" style="font-size: 0.8rem; color: var(--accent-teal); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; margin-left: 0.5rem;">
+            Meal Flow &rarr;
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- One Small Win & Routine Pattern Card -->
+  <div style="display: flex; flex-direction: column; gap: 1rem;">
+    
+    <!-- One Small Win -->
+    <div class="card" style="border-left: 3px solid #10B981; padding: 1rem 1.15rem;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.3rem;">
+        <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: #10B981; font-weight: 800;">
+          ONE SMALL WIN
+        </span>
+        <span style="font-size: 1rem;">🎯</span>
+      </div>
+      <div style="font-size: 0.92rem; font-weight: 700; color: #fff; margin-bottom: 0.4rem;">
+        {{ one_small_win.title }}
+      </div>
+      <a href="{{ one_small_win.url }}" class="btn btn-secondary btn-sm" style="border-radius: 9999px; font-size: 0.75rem; padding: 0.25rem 0.75rem;">
+        {{ one_small_win.action }} &rarr;
+      </a>
+    </div>
+
+    <!-- Routine Drift Pattern -->
+    <div class="card" id="routine-drift-card" style="padding: 1rem 1.15rem;">
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.35rem;">
+        <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 800;">
+          YOUR PATTERN
+        </span>
+        {% if routine_drift.has_drift %}
+          <span class="badge badge-warning" style="font-size: 0.68rem;">Shift Detected</span>
+        {% else %}
+          <span class="badge badge-healthy" style="font-size: 0.68rem;">Steady Baseline</span>
+        {% endif %}
+      </div>
+
+      <div style="font-size: 0.88rem; font-weight: 700; color: #fff; margin-bottom: 0.35rem;">
+        {{ routine_drift.drift_summary }}
+      </div>
+
+      <!-- Dimension indicators -->
+      <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+        {% for d in routine_drift.dimensions %}
+          <span style="font-size: 0.72rem; background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; padding: 0.2rem 0.5rem; border-radius: 9999px; color: {% if d.status == 'lower' %}#F59E0B{% elif d.status == 'higher' %}#10B981{% else %}#94A3B8{% endif %};">
+            {{ d.name }} {{ d.indicator }}
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- 4. "WHAT CHANGED?" HIGHLIGHTS -->
+<div class="card" style="margin-bottom: 1.5rem; background: rgba(30, 41, 59, 0.6);">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <span style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-cyan); font-weight: 800;">
+        WHAT CHANGED THIS WEEK?
+      </span>
+      <span style="font-size: 0.78rem; color: var(--text-muted);">&bull; {{ what_changed.consistency }}</span>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+      <a href="{{ url_for('plan.index') }}" class="btn btn-secondary btn-sm" style="border-radius: 9999px; font-size: 0.75rem;">
+        Open Plan &rarr;
+      </a>
+      <a href="{{ url_for('insights.index') }}" class="btn btn-primary btn-sm" style="border-radius: 9999px; font-size: 0.75rem;">
+        Open Insights &rarr;
+      </a>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+    {% for d in what_changed.dimensions %}
+      <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid #334155; padding: 0.4rem 0.85rem; border-radius: 12px; display: flex; align-items: center; gap: 0.45rem;">
+        <span style="font-size: 1rem; color: {% if d.color == 'good' %}#10B981{% else %}#F59E0B{% endif %}; font-weight: 800;">
+          {{ d.indicator }}
+        </span>
+        <div>
+          <div style="font-size: 0.7rem; color: var(--text-muted); font-weight: 600;">{{ d.name }}</div>
+          <div style="font-size: 0.82rem; font-weight: 700; color: #fff;">{{ d.status }}</div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- 5. TODAY'S SNAPSHOT (Metrics with Source Provenance - Part 7 & 22) -->
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem;">
+  <span style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 700;">LIVE TELEMETRY</span>
+  {% if activity and activity.source_name %}
+    <span style="font-size: 0.75rem; color: var(--text-muted);">
+      Source: <strong style="color: var(--accent-cyan);">{{ activity.source_name }}</strong>
+    </span>
   {% endif %}
 </div>
 
-<!-- 2. TODAY'S KEY WELLNESS METRICS -->
-<div class="grid-4" style="margin-bottom: 1.75rem;">
+<div class="grid-4" style="margin-bottom: 1.5rem;">
+  
   <!-- Steps -->
   <div class="metric-card" id="metric-steps-card">
     <div class="metric-header">
-      <span>Daily Movement</span>
+      <span>Steps</span>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-teal)" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
     </div>
     {% if has_today_activity %}
-      <div class="metric-value">{{ activity.steps|format_number }} <span style="font-size: 1rem; font-weight: 500;">steps</span></div>
+      <div class="metric-value">{{ activity.steps|format_number }}</div>
       {% set target_s = profile.target_steps if profile else 8000 %}
-      {% set steps_pct = ((activity.steps / target_s) * 100)|int %}
-      <div class="metric-sub">Target: {{ target_s|format_number }} ({{ steps_pct }}%)</div>
-      <div class="progress-bar-container">
-        <div class="progress-bar-fill bg-teal" style="width: {{ [steps_pct, 100]|min }}%;"></div>
-      </div>
+      <div class="metric-sub">Goal: {{ target_s|format_number }} &bull; {{ ((activity.steps / target_s) * 100)|int }}%</div>
     {% else %}
-      <div class="metric-value" style="color: var(--text-muted);">-- <span style="font-size: 0.95rem; font-weight: 400;">steps</span></div>
-      {% set target_s = profile.target_steps if profile else 8000 %}
-      <div class="metric-sub">Target: {{ target_s|format_number }} &bull; <span style="color: var(--accent-cyan);">Awaiting today's log</span></div>
-      <div class="progress-bar-container">
-        <div class="progress-bar-fill bg-teal" style="width: 0%;"></div>
-      </div>
+      <div class="metric-value" style="color: var(--text-muted);">--</div>
+      <div class="metric-sub">Goal: 8,000 &bull; Pending sync</div>
+    {% endif %}
+  </div>
+
+  <!-- Sleep -->
+  <div class="metric-card" id="metric-sleep-card">
+    <div class="metric-header">
+      <span>Sleep</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-indigo)" stroke-width="2.5"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </div>
+    {% if has_today_activity and activity.sleep_hours > 0 %}
+      <div class="metric-value">{{ activity.sleep_hours|format_decimal(1) }} <span style="font-size: 0.9rem;">hrs</span></div>
+      <div class="metric-sub">Quality: {{ activity.sleep_quality or 3 }}/5</div>
+    {% else %}
+      <div class="metric-value" style="color: var(--text-muted);">--</div>
+      <div class="metric-sub">Goal: 7.5 hrs</div>
+    {% endif %}
+  </div>
+
+  <!-- Activity / Exercise -->
+  <div class="metric-card" id="metric-exercise-card">
+    <div class="metric-header">
+      <span>Movement</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-amber)" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    </div>
+    {% if has_today_activity %}
+      <div class="metric-value">{{ activity.exercise_minutes }} <span style="font-size: 0.9rem;">mins</span></div>
+      <div class="metric-sub">{{ activity.exercise_type.title() }}</div>
+    {% else %}
+      <div class="metric-value" style="color: var(--text-muted);">--</div>
+      <div class="metric-sub">Goal: 30 mins</div>
     {% endif %}
   </div>
 
@@ -127,278 +521,151 @@
       <span>Hydration</span>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.5"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
     </div>
-    {% if has_today_activity %}
-      <div class="metric-value">{{ activity.water_liters|format_decimal(1) }} <span style="font-size: 1rem; font-weight: 500;">L</span></div>
+    {% if has_today_activity and activity.water_liters > 0 %}
+      <div class="metric-value">{{ activity.water_liters|format_decimal(1) }} <span style="font-size: 0.9rem;">L</span></div>
       {% set target_w = profile.target_water_liters if profile else 2.5 %}
-      {% set water_pct = ((activity.water_liters / target_w) * 100)|int %}
-      <div class="metric-sub">Target: {{ target_w|format_decimal(1) }} L ({{ water_pct }}%)</div>
-      <div class="progress-bar-container">
-        <div class="progress-bar-fill bg-cyan" style="width: {{ [water_pct, 100]|min }}%;"></div>
-      </div>
+      <div class="metric-sub">Goal: {{ target_w|format_decimal(1) }} L</div>
     {% else %}
-      <div class="metric-value" style="color: var(--text-muted);">-- <span style="font-size: 0.95rem; font-weight: 400;">L</span></div>
-      {% set target_w = profile.target_water_liters if profile else 2.5 %}
-      <div class="metric-sub">Target: {{ target_w|format_decimal(1) }} L &bull; <span style="color: var(--accent-cyan);">Awaiting today's log</span></div>
-      <div class="progress-bar-container">
-        <div class="progress-bar-fill bg-cyan" style="width: 0%;"></div>
-      </div>
+      <div class="metric-value" style="color: var(--text-muted);">--</div>
+      <div class="metric-sub">Goal: 2.5 L</div>
     {% endif %}
   </div>
 
-  <!-- Sleep -->
-  <div class="metric-card" id="metric-sleep-card">
-    <div class="metric-header">
-      <span>Sleep Rest</span>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-indigo)" stroke-width="2.5"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-    </div>
-    {% if has_today_activity %}
-      <div class="metric-value">{{ activity.sleep_hours|format_decimal(1) }} <span style="font-size: 1rem; font-weight: 500;">hrs</span></div>
-      {% set target_sl = profile.target_sleep_hours if profile else 7.5 %}
-      {% set sleep_pct = ((activity.sleep_hours / target_sl) * 100)|int %}
-      <div class="metric-sub">Target: {{ target_sl|format_decimal(1) }} hrs (Quality: {{ activity.sleep_quality or 3 }}/5)</div>
-      <div class="progress-bar-container">
-        <div class="progress-bar-fill bg-indigo" style="width: {{ [sleep_pct, 100]|min }}%;"></div>
-      </div>
-    {% else %}
-      <div class="metric-value" style="color: var(--text-muted);">-- <span style="font-size: 0.95rem; font-weight: 400;">hrs</span></div>
-      {% set target_sl = profile.target_sleep_hours if profile else 7.5 %}
-      <div class="metric-sub">Target: {{ target_sl|format_decimal(1) }} hrs &bull; <span style="color: var(--accent-cyan);">Awaiting today's log</span></div>
-      <div class="progress-bar-container">
-        <div class="progress-bar-fill bg-indigo" style="width: 0%;"></div>
-      </div>
-    {% endif %}
-  </div>
-
-  <!-- Exercise -->
-  <div class="metric-card" id="metric-exercise-card">
-    <div class="metric-header">
-      <span>Active Exercise</span>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-amber)" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-    </div>
-    {% if has_today_activity %}
-      <div class="metric-value">{{ activity.exercise_minutes }} <span style="font-size: 1rem; font-weight: 500;">mins</span></div>
-      <div class="metric-sub">Type: {{ activity.exercise_type.title() }}</div>
-      {% set ex_pct = ((activity.exercise_minutes / 45.0) * 100)|int %}
-      <div class="progress-bar-container">
-        <div class="progress-bar-fill bg-amber" style="width: {{ [ex_pct, 100]|min }}%;"></div>
-      </div>
-    {% else %}
-      <div class="metric-value" style="color: var(--text-muted);">-- <span style="font-size: 0.95rem; font-weight: 400;">mins</span></div>
-      <div class="metric-sub">Goal: 45 mins &bull; <span style="color: var(--accent-cyan);">Awaiting today's log</span></div>
-      <div class="progress-bar-container">
-        <div class="progress-bar-fill bg-amber" style="width: 0%;"></div>
-      </div>
-    {% endif %}
-  </div>
 </div>
 
-<!-- 3. PERSONALIZED RECOMMENDATIONS (Section 8, 9) -->
-<div class="grid-main-side" style="margin-bottom: 1.75rem;">
-  <div class="card" id="recommendation-focus-card">
-    <div class="card-header">
-      <span class="card-title">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-teal)" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-        Personalized Recommendations
-      </span>
-      <span class="badge badge-healthy">{{ recommendation.category.replace('_', ' ').upper() if recommendation else 'ACTIVE' }}</span>
-    </div>
-
-    {% if recommendation %}
-      <div style="margin-bottom: 1rem;">
-        <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-teal); font-weight: 700; letter-spacing: 0.05em;">Why this recommendation?</span>
-        <p style="font-size: 0.92rem; color: var(--text-primary); margin-top: 0.35rem; line-height: 1.5;">
-          {{ recommendation.explanation }}
-        </p>
+<!-- 6. QUICK ASK AI COMPANION (Part 20) -->
+<div class="card" style="margin-bottom: 1.5rem; background: rgba(30, 41, 59, 0.5); border: 1px dashed rgba(255, 255, 255, 0.1);">
+  <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.85rem;">
+    <div style="display: flex; align-items: center; gap: 0.6rem;">
+      <span style="font-size: 1.25rem;">✨</span>
+      <div>
+        <div style="font-size: 0.88rem; font-weight: 700; color: #fff;">Ask Vitalis AI</div>
+        <div style="font-size: 0.78rem; color: var(--text-muted);">Context-aware guidance for your meals, routine drift, and day plan</div>
       </div>
-
-      {% if total_activity_count == 0 %}
-        <p style="font-size: 0.85rem; color: var(--text-muted); font-style: italic; margin-bottom: 0.85rem;">
-          Your recommendations will become more personalized as you build your activity history.
-        </p>
-      {% endif %}
-
-      <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
-        <a href="{{ url_for('recommendations.index') }}" class="btn btn-primary btn-sm">View Full Nutrition & Movement Plan &rarr;</a>
-        <span style="font-size: 0.82rem; color: var(--text-muted);">
-          Confidence: <strong style="color: var(--accent-teal);">{{ (recommendation.confidence * 100)|int if recommendation.confidence else 85 }}%</strong>
-        </span>
-      </div>
-
-      <!-- Expandable Technical Details (Requirement 7) -->
-      <details style="margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: 0.75rem; font-size: 0.82rem; color: var(--text-secondary);">
-        <summary style="cursor: pointer; color: var(--accent-cyan); font-weight: 600;">Technical Details</summary>
-        <div style="margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.35rem; background: rgba(0,0,0,0.25); padding: 0.6rem 0.8rem; border-radius: var(--radius-sm);">
-          <div>Model Version: <strong>{{ recommendation.model_version }}</strong></div>
-          <div>Safety & Personalization Checks: <strong style="color: var(--accent-teal);">Passed</strong></div>
-          <div>Fallback Status: <strong>{{ recommendation.fallback_level }}</strong></div>
-          <div>System Engine Status: <strong style="color: var(--accent-teal);">{{ model_status }}</strong></div>
-        </div>
-      </details>
-    {% else %}
-      <p style="font-size: 0.9rem; color: var(--text-secondary);">Generating personalized recommendations...</p>
-    {% endif %}
-  </div>
-
-  <!-- 4. TODAY'S TASKS (Section 4 Hierarchy) -->
-  <div class="card" id="tasks-checklist-card">
-    <div class="card-header">
-      <span class="card-title">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.5"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        Today's Tasks
-      </span>
-      <span style="font-size: 0.82rem; color: var(--text-muted);">
-        {{ tasks|selectattr('completed', 'equalto', true)|list|length }} of {{ tasks|length }} done
-      </span>
     </div>
-
-    <div id="tasks-list">
-      {% for task in tasks %}
-        <div class="task-item {% if task.completed %}completed{% endif %}" id="task-row-{{ task.id }}">
-          <div class="task-left">
-            <form method="POST" action="{{ url_for('recommendations.toggle_task', task_id=task.id) }}" style="display: inline;">
-              <input type="checkbox" onchange="this.form.submit()" {% if task.completed %}checked{% endif %} style="width: 18px; height: 18px; accent-color: var(--accent-teal); cursor: pointer;" id="task-check-{{ task.id }}">
-            </form>
-            <div>
-              <div class="task-title" style="font-size: 0.9rem; font-weight: 600;">{{ task.title }}</div>
-              <div style="font-size: 0.78rem; color: var(--text-muted);">{{ task.target_description }}</div>
-            </div>
-          </div>
-          <span class="badge badge-info" style="font-size: 0.7rem;">{{ task.category.upper() }}</span>
-        </div>
-      {% else %}
-        <p style="color: var(--text-secondary); font-size: 0.88rem; padding: 0.5rem 0;">
-          No daily tasks configured for today yet. Check back after establishing your baseline.
-        </p>
-      {% endfor %}
+    
+    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+      <button type="button" class="btn btn-secondary btn-sm" onclick="askCompanionPrompt('What should I eat today?')" style="border-radius: 9999px; font-size: 0.78rem;">
+        What should I eat today?
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="askCompanionPrompt('Build my day')" style="border-radius: 9999px; font-size: 0.78rem;">
+        Build my day
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="askCompanionPrompt('Why did my score change?')" style="border-radius: 9999px; font-size: 0.78rem;">
+        Why did my score change?
+      </button>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="askCompanionPrompt('Give me a vegetarian dinner')" style="border-radius: 9999px; font-size: 0.78rem;">
+        Vegetarian dinner
+      </button>
     </div>
   </div>
 </div>
 
-<!-- 5 & 6. PROGRESS TRENDS & RECENT ACTIVITY (Section 13) -->
-<div class="grid-main-side" style="margin-bottom: 1.75rem;">
-  <!-- Recent Activity Trajectory Chart -->
-  <div class="card" id="chart-card">
-    <div class="card-header">
-      <span class="card-title">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-        Recent Activity Trajectory
-      </span>
-      <a href="{{ url_for('progress.index') }}" class="btn btn-secondary btn-sm">Full Analytics &rarr;</a>
-    </div>
-
-    {% if recent_activities|length > 0 %}
-      <div style="height: 240px; position: relative;">
-        <canvas id="dashboardWeeklyChart"></canvas>
-      </div>
-    {% else %}
-      <!-- Intentional Empty State (Requirement 13) -->
-      <div style="height: 240px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 1.5rem; color: var(--text-muted);">
-        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-bottom: 0.6rem; opacity: 0.5;"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-        <div style="font-size: 1rem; color: #fff; font-weight: 600; margin-bottom: 0.25rem;">Your progress will appear here after you log activity.</div>
-        <p style="font-size: 0.85rem; max-width: 320px; margin-bottom: 0.75rem;">Record your steps and workouts to unlock dynamic behavioral charts.</p>
-        <a href="{{ url_for('activity.index') }}" class="btn btn-primary btn-sm">+ Log Activity</a>
-      </div>
-    {% endif %}
+<!-- 7. RECENT TRAJECTORY PREVIEW -->
+{% if recent_activities|length > 0 %}
+<div class="card" id="chart-card" style="margin-bottom: 1.5rem;">
+  <div class="card-header">
+    <span class="card-title">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Recent Movement Trajectory
+    </span>
+    <a href="{{ url_for('insights.index') }}" class="btn btn-secondary btn-sm">Insights &rarr;</a>
   </div>
-
-  <!-- Progress Trends Box (Section 13) -->
-  <div class="card" id="trend-insight-card">
-    <div class="card-header">
-      <span class="card-title">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-        Progress Trends
-      </span>
-      <span class="badge {% if weekly_report and weekly_report.trend_direction == 'improving' %}badge-healthy{% elif weekly_report and weekly_report.trend_direction == 'declining' %}badge-warning{% else %}badge-info{% endif %}">
-        {{ weekly_report.trend_direction.upper() if (weekly_report and total_activity_count >= 3) else 'BASELINE' }}
-      </span>
-    </div>
-
-    <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin-bottom: 1rem;">
-      {% if total_activity_count >= 3 and weekly_report and weekly_report.trend_summary %}
-        {{ weekly_report.trend_summary }}
-      {% else %}
-        Log at least 3 daily activities to generate automated progress trends and behavioral trajectory analysis.
-      {% endif %}
-    </p>
-
-    <div style="border-top: 1px solid var(--border-color); padding-top: 0.85rem;">
-      <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 0.4rem;">
-        <span style="color: var(--text-muted);">Weekly Step Average</span>
-        <strong style="color: #fff;">{{ weekly_report.avg_steps|int|format_number if (weekly_report and total_activity_count > 0) else '--' }}</strong>
-      </div>
-      <div style="display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 0.4rem;">
-        <span style="color: var(--text-muted);">Weekly Sleep Average</span>
-        <strong style="color: #fff;">{{ weekly_report.avg_sleep_hours|format_decimal(1) if (weekly_report and total_activity_count > 0) else '--' }} hrs</strong>
-      </div>
-      <div style="display: flex; justify-content: space-between; font-size: 0.82rem;">
-        <span style="color: var(--text-muted);">Exercise Consistency</span>
-        <strong style="color: #fff;">{{ weekly_report.exercise_consistency_pct|format_percent if (weekly_report and total_activity_count > 0) else '--' }}</strong>
-      </div>
-    </div>
+  <div style="height: 180px; position: relative;">
+    <canvas id="dashboardWeeklyChart"></canvas>
   </div>
 </div>
+{% endif %}
+
 {% endblock %}
 
 {% block extra_scripts %}
-{% if recent_activities|length > 0 %}
 <script>
+function toggleBuildMyDay() {
+  const section = document.getElementById('day-flow-section');
+  if (section) {
+    section.scrollIntoView({ behavior: 'smooth' });
+    // Animate pills sequentially
+    const pills = document.querySelectorAll('.build-step-pill');
+    pills.forEach((p, idx) => {
+      setTimeout(() => {
+        p.style.transform = 'scale(1.1)';
+        setTimeout(() => p.style.transform = 'scale(1)', 200);
+      }, idx * 100);
+    });
+  }
+}
+
+async function toggleMealDone(slot, name, btn) {
+  try {
+    const res = await fetch('/api/meals/complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meal_type: slot, meal_name: name })
+    });
+    const data = await res.json();
+    if (data.completed) {
+      btn.innerText = '✓ Completed';
+      btn.classList.remove('btn-secondary');
+      btn.classList.add('btn-primary');
+    } else {
+      btn.innerText = 'Had this';
+      btn.classList.remove('btn-primary');
+      btn.classList.add('btn-secondary');
+    }
+  } catch (err) {
+    console.warn('Could not update meal completion:', err);
+  }
+}
+
+function askCompanionPrompt(promptText) {
+  const assistantBtn = document.getElementById('vitalis-assistant-btn') || document.querySelector('.floating-assistant-btn');
+  if (assistantBtn) {
+    assistantBtn.click();
+    setTimeout(() => {
+      const input = document.getElementById('assistant-input');
+      const sendBtn = document.getElementById('assistant-send-btn');
+      if (input && sendBtn) {
+        input.value = promptText;
+        sendBtn.click();
+      }
+    }, 300);
+  }
+}
+
+// Chart rendering
 document.addEventListener("DOMContentLoaded", function() {
-  const ctx = document.getElementById('dashboardWeeklyChart');
-  if (!ctx) return;
-
-  const labels = [{% for a in recent_activities %}"{{ a.date.strftime('%b %d') }}",{% endfor %}];
-  const steps = [{% for a in recent_activities %}{{ a.steps }},{% endfor %}];
-
-  new Chart(ctx, {
-    type: 'bar',
-    data: {
-      labels: labels,
-      datasets: [{
-        label: 'Steps',
-        data: steps,
-        backgroundColor: 'rgba(16, 185, 129, 0.65)',
-        borderColor: '#10b981',
-        borderWidth: 1.5,
-        borderRadius: 6,
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: 'rgba(15, 23, 42, 0.9)',
-          titleColor: '#fff',
-          bodyColor: '#10b981',
-          borderColor: 'rgba(255, 255, 255, 0.1)',
-          borderWidth: 1,
-          callbacks: {
-            label: function(context) {
-              return context.parsed.y.toLocaleString() + ' steps';
-            }
-          }
-        }
+  const chartCanvas = document.getElementById('dashboardWeeklyChart');
+  if (chartCanvas && typeof Chart !== 'undefined') {
+    const ctx = chartCanvas.getContext('2d');
+    const labels = [{% for a in recent_activities %}'{{ a.date.strftime("%a") }}'{% if not loop.last %},{% endif %}{% endfor %}];
+    const stepsData = [{% for a in recent_activities %}{{ a.steps }}{% if not loop.last %},{% endif %}{% endfor %}];
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Steps',
+          data: stepsData,
+          borderColor: '#10B981',
+          backgroundColor: 'rgba(16, 185, 129, 0.12)',
+          fill: true,
+          tension: 0.35,
+          borderWidth: 2.5,
+          pointBackgroundColor: '#10B981'
+        }]
       },
-      scales: {
-        x: {
-          grid: { color: 'rgba(255, 255, 255, 0.04)' },
-          ticks: { color: '#94a3b8' }
-        },
-        y: {
-          beginAtZero: true,
-          grid: { color: 'rgba(255, 255, 255, 0.04)' },
-          ticks: {
-            color: '#94a3b8',
-            callback: function(value) {
-              return value.toLocaleString();
-            }
-          }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#94a3b8' } },
+          y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#94a3b8' } }
         }
       }
-    }
-  });
+    });
+  }
 });
 </script>
-{% endif %}
 {% endblock %}

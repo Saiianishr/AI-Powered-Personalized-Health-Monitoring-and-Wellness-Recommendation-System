@@ -1,0 +1,934 @@
+{% extends "base.html" %}
+
+{% block title %}Your Plan — Vitalis AI{% endblock %}
+
+{% block extra_head %}
+<style>
+  .plan-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 5rem;
+  }
+
+  .plan-hero {
+    background: radial-gradient(circle at 10% 20%, rgba(16, 185, 129, 0.12) 0%, transparent 60%),
+                radial-gradient(circle at 90% 80%, rgba(6, 182, 212, 0.1) 0%, transparent 60%),
+                rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-xl);
+    padding: 2.25rem;
+    margin-bottom: 2.5rem;
+    position: relative;
+    overflow: hidden;
+    backdrop-filter: blur(16px);
+  }
+
+  .plan-hero-eyebrow {
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent-teal);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .plan-hero h1 {
+    font-size: 2.4rem;
+    line-height: 1.15;
+    margin-bottom: 0.75rem;
+    background: linear-gradient(135deg, #ffffff 40%, var(--accent-cyan) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .plan-hero p {
+    color: var(--text-secondary);
+    font-size: 1.05rem;
+    max-width: 650px;
+    line-height: 1.5;
+  }
+
+  /* Focus Card */
+  .focus-card-hero {
+    background: rgba(30, 41, 59, 0.7);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem;
+    margin-top: 1.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+
+  .focus-left {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+  }
+
+  .focus-icon-box {
+    width: 60px;
+    height: 60px;
+    border-radius: var(--radius-md);
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.75rem;
+  }
+
+  .focus-details h3 {
+    font-size: 1.25rem;
+    margin-bottom: 0.25rem;
+    color: #fff;
+  }
+
+  .focus-details p {
+    color: var(--text-secondary);
+    font-size: 0.925rem;
+    margin: 0;
+  }
+
+  .focus-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  /* Animated Day Build sequence */
+  .build-flow-overlay {
+    display: none;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: var(--radius-lg);
+    padding: 2.25rem;
+    margin-top: 1.5rem;
+    text-align: center;
+  }
+
+  .build-step-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    transition: all 0.3s ease;
+  }
+
+  .build-step-crumb.active {
+    color: var(--accent-cyan);
+    transform: scale(1.05);
+  }
+
+  .build-step-crumb.done {
+    color: var(--accent-teal);
+  }
+
+  /* Timeline */
+  .day-timeline {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .timeline-card {
+    background: rgba(19, 27, 46, 0.75);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-md);
+    padding: 1.25rem;
+    transition: all 0.2s ease;
+  }
+
+  .timeline-card:hover {
+    border-color: rgba(56, 189, 248, 0.35);
+    transform: translateY(-2px);
+    background: rgba(28, 39, 64, 0.9);
+  }
+
+  .timeline-time {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--accent-cyan);
+    letter-spacing: 0.05em;
+    margin-bottom: 0.35rem;
+  }
+
+  .timeline-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: 0.35rem;
+  }
+
+  .timeline-desc {
+    font-size: 0.825rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    margin-bottom: 0.75rem;
+  }
+
+  /* Meals Flow Grid */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 3rem 0 1.5rem;
+  }
+
+  .section-header h2 {
+    font-size: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .meal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .meal-card {
+    background: rgba(19, 27, 46, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: all 0.25s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .meal-card:hover {
+    border-color: rgba(16, 185, 129, 0.35);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+    transform: translateY(-3px);
+  }
+
+  .meal-card.completed {
+    border-color: rgba(16, 185, 129, 0.5);
+    background: rgba(16, 185, 129, 0.05);
+  }
+
+  .meal-badge-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+  }
+
+  .meal-slot-badge {
+    font-size: 0.725rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-cyan);
+    background: rgba(6, 182, 212, 0.12);
+    padding: 0.2rem 0.6rem;
+    border-radius: 12px;
+  }
+
+  .diet-badge {
+    font-size: 0.725rem;
+    font-weight: 600;
+    color: var(--accent-teal);
+    background: rgba(16, 185, 129, 0.12);
+    padding: 0.2rem 0.6rem;
+    border-radius: 12px;
+  }
+
+  .meal-card h3 {
+    font-size: 1.15rem;
+    margin-bottom: 0.5rem;
+    color: #fff;
+  }
+
+  .meal-desc {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+    margin-bottom: 0.75rem;
+  }
+
+  .meal-why {
+    background: rgba(15, 23, 42, 0.65);
+    border-left: 2px solid var(--accent-cyan);
+    padding: 0.5rem 0.75rem;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+    line-height: 1.4;
+  }
+
+  .meal-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  /* Movement & Recovery Dual Layout */
+  .guidance-split {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1.5rem;
+    margin-top: 1.5rem;
+  }
+
+  .guidance-card {
+    background: rgba(19, 27, 46, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem;
+  }
+
+  .guidance-card h3 {
+    font-size: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+    color: #fff;
+  }
+
+  /* Recipe Discovery Section */
+  .recipe-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .filter-chip {
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-secondary);
+    padding: 0.35rem 0.85rem;
+    border-radius: 20px;
+    font-size: 0.825rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .filter-chip:hover, .filter-chip.active {
+    background: rgba(6, 182, 212, 0.2);
+    border-color: var(--accent-cyan);
+    color: #fff;
+  }
+
+  .recipe-results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.25rem;
+  }
+
+  .recipe-result-card {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: all 0.2s ease;
+  }
+
+  .recipe-result-card:hover {
+    border-color: rgba(56, 189, 248, 0.35);
+    transform: translateY(-2px);
+  }
+
+  .recipe-thumbnail-wrap {
+    width: 100%;
+    height: 155px;
+    background: #090d16;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .recipe-thumbnail-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .recipe-content {
+    padding: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    flex: 1;
+  }
+
+  .recipe-content h4 {
+    font-size: 0.95rem;
+    color: #fff;
+    line-height: 1.35;
+    margin-bottom: 0.5rem;
+  }
+
+  .recipe-channel {
+    font-size: 0.775rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+  }
+
+  /* Swap Modal */
+  .swap-modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(9, 13, 22, 0.85);
+    backdrop-filter: blur(8px);
+    z-index: 2000;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+  }
+
+  .swap-modal-backdrop.open {
+    display: flex;
+  }
+
+  .swap-modal-panel {
+    background: #0f172a;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: var(--radius-xl);
+    width: 100%;
+    max-width: 600px;
+    padding: 2rem;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+
+  .swap-alt-card {
+    background: rgba(19, 27, 46, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: var(--radius-md);
+    padding: 1rem 1.25rem;
+    margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="plan-container page-enter">
+
+  <!-- Plan Hero -->
+  <div class="plan-hero">
+    <div class="plan-hero-eyebrow">
+      <span>✦</span> Personalized Daily Strategy
+      {% if user.is_demo %}
+      <span style="font-size: 0.7rem; color: var(--accent-amber); margin-left: 0.5rem; text-transform: none; font-weight: normal;">• Demo data • simulated</span>
+      {% endif %}
+    </div>
+    <h1>Your Plan</h1>
+    <p>Here's what Vitalis thinks matters today — integrating your routine telemetry, dietary preferences, and personalized movement.</p>
+
+    <!-- Today's Primary Focus Card -->
+    <div class="focus-card-hero" id="focus-hero">
+      <div class="focus-left">
+        <div class="focus-icon-box">{{ todays_focus.icon or '⚡' }}</div>
+        <div class="focus-details">
+          <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-teal); font-weight: 700; letter-spacing: 0.05em; margin-bottom: 0.2rem;">Today's Priority</div>
+          <h3>{{ todays_focus.title }}</h3>
+          <p>{{ todays_focus.action }}</p>
+        </div>
+      </div>
+      <div class="focus-actions">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleWhyDrawer()" id="btn-why-focus">
+          Why this?
+        </button>
+        <button type="button" class="btn btn-primary" onclick="triggerBuildMyDay()" id="btn-build-my-day">
+          ✦ Build My Day
+        </button>
+      </div>
+    </div>
+
+    <!-- Expandable "Why this?" drawer -->
+    <div id="why-focus-drawer" style="display: none; margin-top: 1.25rem; padding: 1.25rem; background: rgba(15, 23, 42, 0.7); border-radius: var(--radius-md); border-left: 3px solid var(--accent-teal); font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5;">
+      <strong>Why Vitalis prioritized this today:</strong><br>
+      {{ todays_focus.why }}
+      {% if routine_drift.has_drift %}
+      <div style="margin-top: 0.5rem; color: #38bdf8;">
+        <strong>Routine Drift Signal:</strong> {{ routine_drift.neutral_summary }}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Animated Plan Building Sequence -->
+    <div class="build-flow-overlay" id="build-flow-overlay">
+      <div style="margin-bottom: 1.25rem; font-weight: 600; color: #fff; font-size: 1.1rem;" id="build-flow-title">
+        VITALIS IS ASSEMBLING YOUR DAY
+      </div>
+      <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 0.75rem;" id="build-step-crumbs">
+        <span class="build-step-crumb" id="crumb-1">USER DATA ↓</span>
+        <span class="build-step-crumb" id="crumb-2">ROUTINE ↓</span>
+        <span class="build-step-crumb" id="crumb-3">GOALS ↓</span>
+        <span class="build-step-crumb" id="crumb-4">TODAY'S STATE ↓</span>
+        <span class="build-step-crumb" id="crumb-5">MEALS ↓</span>
+        <span class="build-step-crumb" id="crumb-6">MOVEMENT ↓</span>
+        <span class="build-step-crumb" id="crumb-7">YOUR DAY</span>
+      </div>
+    </div>
+
+    <!-- Interactive 5-Stage Day Flow Timeline -->
+    <div class="day-timeline" id="day-timeline-container">
+      {% for stage in day_flow %}
+      <div class="timeline-card">
+        <div class="timeline-time">{{ stage.time }} · {{ stage.title }}</div>
+        <div class="timeline-desc">{{ stage.desc }}</div>
+        {% if stage.is_recipe %}
+        <button 
+          class="vitalis-fuse-btn vitalis-fuse-btn--sm" 
+          data-fuse-btn="youtube" 
+          data-url="{{ stage.action_url }}"
+          data-label-idle="Watch Recipe ↗"
+          data-label-armed="Opening... (Esc)"
+          data-label-commit="Opening YouTube ↗"
+          title="Watch recipe on YouTube">
+          Watch Recipe ↗
+        </button>
+        {% else %}
+        <a href="{{ stage.action_url }}" class="btn btn-secondary btn-sm" style="font-size: 0.775rem;">
+          {{ stage.action_label }} &rarr;
+        </a>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Smart Meal Flow Section -->
+  <div class="section-header" id="meal-flow-section">
+    <div>
+      <h2>🍽️ Today's Smart Meal Flow</h2>
+      <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 0.25rem;">
+        Synchronized with today's routine ({{ profile.dietary_preference|title if profile else 'Balanced' }}{% if profile and profile.cuisine_preferences %} · {{ profile.cuisine_preferences|title }}{% endif %}).
+      </p>
+    </div>
+    <a href="#recipe-discovery-section" class="btn btn-secondary btn-sm">Explore Recipes ↓</a>
+  </div>
+
+  <div class="meal-grid">
+    {% for slot, meal in meal_plan.meals.items() %}
+    <div class="meal-card" id="meal-card-{{ slot }}">
+      <div>
+        <div class="meal-badge-row">
+          <span class="meal-slot-badge">{{ slot|upper }}</span>
+          <span class="diet-badge">{{ meal.dietary_type|title }}</span>
+        </div>
+        <h3>{{ meal.name }}</h3>
+        <p class="meal-desc">{{ meal.desc }}</p>
+        <div class="meal-why">
+          <strong>Why this?</strong> {{ meal.why }}
+        </div>
+        <div style="font-size: 0.775rem; color: var(--text-muted); margin-bottom: 0.5rem;">
+          <strong>Ingredients:</strong> {{ meal.ingredients|join(', ') }}
+        </div>
+      </div>
+
+      <div class="meal-card-actions">
+        <!-- FuseButton for YouTube Watch Recipe -->
+        <button 
+          class="vitalis-fuse-btn vitalis-fuse-btn--sm"
+          data-fuse-btn="youtube"
+          data-url="{{ meal.search_url }}"
+          data-label-idle="Watch Recipe ↗"
+          data-label-armed="Opening... (Esc)"
+          data-label-commit="Opening YouTube ↗"
+          title="Watch {{ meal.name }} on YouTube">
+          Watch Recipe ↗
+        </button>
+
+        <div style="display: flex; gap: 0.4rem;">
+          <button type="button" class="btn btn-secondary btn-sm" style="padding: 0.35rem 0.65rem; font-size: 0.775rem;" onclick="openSwapModal('{{ slot }}')" title="Swap this meal">
+            ⟲ Swap
+          </button>
+          <button type="button" class="btn btn-outline-teal btn-sm" style="padding: 0.35rem 0.65rem; font-size: 0.775rem;" onclick="toggleMealComplete('{{ slot }}', this)" id="btn-had-{{ slot }}">
+            ✓ Had This
+          </button>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Movement & Recovery Sections -->
+  <div class="guidance-split">
+    <!-- Movement -->
+    <div class="guidance-card" id="movement-section">
+      <h3>🏃 Movement Guidance</h3>
+      <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; margin-bottom: 1.25rem;">
+        Tailored to support your daily metabolic health and energy consistency.
+      </p>
+      {% if exercise_guidance.recommended_activities %}
+      <div style="margin-bottom: 1rem;">
+        <span style="font-size: 0.8rem; text-transform: uppercase; color: var(--accent-cyan); font-weight: 700;">Recommended Activities</span>
+        <ul style="margin: 0.5rem 0 0 1.25rem; font-size: 0.9rem; color: var(--text-primary);">
+          {% for act in exercise_guidance.recommended_activities %}
+          <li>{{ act }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      <div style="display: flex; gap: 1rem; font-size: 0.85rem; color: var(--text-muted); background: rgba(15, 23, 42, 0.6); padding: 0.75rem 1rem; border-radius: var(--radius-sm);">
+        <div><strong>Intensity:</strong> {{ exercise_guidance.intensity|title if exercise_guidance.intensity else 'Moderate' }}</div>
+        <div><strong>Duration:</strong> {{ exercise_guidance.duration_minutes or 30 }} mins</div>
+      </div>
+    </div>
+
+    <!-- Recovery -->
+    <div class="guidance-card" id="recovery-section">
+      <h3>🌙 Rest &amp; Recovery</h3>
+      <p style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.5; margin-bottom: 1.25rem;">
+        Optimized restorative sleep hygiene to stabilize baseline consistency.
+      </p>
+      <div style="margin-bottom: 1rem;">
+        <span style="font-size: 0.8rem; text-transform: uppercase; color: var(--accent-teal); font-weight: 700;">Restorative Protocol</span>
+        <ul style="margin: 0.5rem 0 0 1.25rem; font-size: 0.9rem; color: var(--text-primary); line-height: 1.6;">
+          <li>Wind down 45 minutes before sleep with dim ambient light.</li>
+          <li>Hydration target: complete your last 200ml fluid 1 hour prior to rest.</li>
+          <li>Gentle neck and shoulder mobility stretches before lying down.</li>
+        </ul>
+      </div>
+      <div style="font-size: 0.85rem; color: var(--text-muted); background: rgba(15, 23, 42, 0.6); padding: 0.75rem 1rem; border-radius: var(--radius-sm);">
+        <strong>Target Rest Window:</strong> 7.5 to 8.0 hours
+      </div>
+    </div>
+  </div>
+
+  <!-- Synchronized Daily Tasks -->
+  <div style="margin-top: 3rem;">
+    <div class="section-header" style="margin-top: 0;">
+      <div>
+        <h2>📋 Today's Habit Checklist</h2>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">Check off habits to boost today's Wellness Score.</p>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+      {% for task in tasks %}
+      <div style="background: rgba(19, 27, 46, 0.8); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: var(--radius-md); padding: 1.15rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
+        <div>
+          <div style="font-weight: 600; font-size: 0.95rem; color: #fff; {% if task.completed %}text-decoration: line-through; opacity: 0.6;{% endif %}">{{ task.title }}</div>
+          <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">{{ task.description }}</div>
+        </div>
+        <form method="POST" action="{{ url_for('plan.toggle_task', task_id=task.id) }}">
+          <button type="submit" class="btn btn-sm {% if task.completed %}btn-secondary{% else %}btn-outline-teal{% endif %}">
+            {% if task.completed %}✓ Done{% else %}Mark Done{% endif %}
+          </button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Dynamic Recipe Discovery Section -->
+  <div style="margin-top: 4rem;" id="recipe-discovery-section">
+    <div class="section-header">
+      <div>
+        <h2>🔍 Explore YouTube Recipes</h2>
+        <p style="color: var(--text-secondary); font-size: 0.9rem;">Dynamic recipe search queried directly through YouTube.</p>
+      </div>
+    </div>
+
+    <!-- Search Input & Filters -->
+    <div style="display: flex; gap: 0.75rem; margin-bottom: 1.25rem;">
+      <input type="text" id="recipe-search-input" class="form-control" placeholder="Search healthy recipes (e.g. ragi dosa, grilled chicken, moong dal khichdi)..." style="flex: 1;" onkeydown="if(event.key==='Enter') executeRecipeSearch()">
+      <button type="button" class="btn btn-primary" onclick="executeRecipeSearch()" id="btn-recipe-search">Search</button>
+    </div>
+
+    <!-- Filter chips -->
+    <div class="recipe-filter-bar">
+      <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-right: 0.25rem;">Diet:</span>
+      <button type="button" class="filter-chip active" data-filter-type="diet" data-val="" onclick="setRecipeFilter('diet', '', this)">All</button>
+      <button type="button" class="filter-chip" data-filter-type="diet" data-val="vegetarian" onclick="setRecipeFilter('diet', 'vegetarian', this)">Vegetarian</button>
+      <button type="button" class="filter-chip" data-filter-type="diet" data-val="vegan" onclick="setRecipeFilter('diet', 'vegan', this)">Vegan</button>
+      <button type="button" class="filter-chip" data-filter-type="diet" data-val="egg" onclick="setRecipeFilter('diet', 'egg', this)">Egg-Based</button>
+      <button type="button" class="filter-chip" data-filter-type="diet" data-val="chicken" onclick="setRecipeFilter('diet', 'chicken', this)">Chicken</button>
+      <button type="button" class="filter-chip" data-filter-type="diet" data-val="fish" onclick="setRecipeFilter('diet', 'fish', this)">Fish</button>
+    </div>
+
+    <div class="recipe-filter-bar" style="margin-top: -0.5rem;">
+      <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-right: 0.25rem;">Cuisine:</span>
+      <button type="button" class="filter-chip active" data-filter-type="cuisine" data-val="" onclick="setRecipeFilter('cuisine', '', this)">All</button>
+      <button type="button" class="filter-chip" data-filter-type="cuisine" data-val="south indian" onclick="setRecipeFilter('cuisine', 'south indian', this)">South Indian</button>
+      <button type="button" class="filter-chip" data-filter-type="cuisine" data-val="tamil" onclick="setRecipeFilter('cuisine', 'tamil', this)">Tamil</button>
+      <button type="button" class="filter-chip" data-filter-type="cuisine" data-val="north indian" onclick="setRecipeFilter('cuisine', 'north indian', this)">North Indian</button>
+      <button type="button" class="filter-chip" data-filter-type="cuisine" data-val="asian" onclick="setRecipeFilter('cuisine', 'asian', this)">Asian</button>
+      <button type="button" class="filter-chip" data-filter-type="cuisine" data-val="mediterranean" onclick="setRecipeFilter('cuisine', 'mediterranean', this)">Mediterranean</button>
+    </div>
+
+    <!-- Recipe Results Grid -->
+    <div class="recipe-results-grid" id="recipe-results-container">
+      <!-- Dynamic recipe cards rendered here -->
+    </div>
+  </div>
+
+</div>
+
+<!-- Meal Swap Modal -->
+<div class="swap-modal-backdrop" id="swap-modal" onclick="if(event.target===this) closeSwapModal()">
+  <div class="swap-modal-panel">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem;">
+      <h3 style="font-size: 1.25rem; color: #fff;" id="swap-modal-title">Swap Meal</h3>
+      <button type="button" onclick="closeSwapModal()" style="background: none; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer;">&times;</button>
+    </div>
+    <p style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 1.25rem;">
+      Select an alternative meal that respects your dietary preference and today's routine.
+    </p>
+    <div id="swap-alternatives-container">
+      <div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Finding personalized alternatives...</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  let activeDietFilter = '';
+  let activeCuisineFilter = '';
+  let currentSwapSlot = '';
+
+  function toggleWhyDrawer() {
+    const d = document.getElementById('why-focus-drawer');
+    d.style.display = d.style.display === 'none' ? 'block' : 'none';
+  }
+
+  function triggerBuildMyDay() {
+    const overlay = document.getElementById('build-flow-overlay');
+    overlay.style.display = 'block';
+
+    const crumbs = ['crumb-1', 'crumb-2', 'crumb-3', 'crumb-4', 'crumb-5', 'crumb-6', 'crumb-7'];
+    crumbs.forEach((id, index) => {
+      setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add('active');
+          if (index > 0) {
+            const prev = document.getElementById(crumbs[index - 1]);
+            if (prev) {
+              prev.classList.remove('active');
+              prev.classList.add('done');
+            }
+          }
+        }
+      }, index * 250);
+    });
+
+    setTimeout(() => {
+      overlay.style.display = 'none';
+      const timeline = document.getElementById('day-timeline-container');
+      timeline.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 2000);
+  }
+
+  function setRecipeFilter(type, val, btn) {
+    if (type === 'diet') activeDietFilter = val;
+    if (type === 'cuisine') activeCuisineFilter = val;
+
+    const parent = btn.parentElement;
+    parent.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+
+    executeRecipeSearch();
+  }
+
+  async function executeRecipeSearch() {
+    const input = document.getElementById('recipe-search-input');
+    const query = (input ? input.value : '').trim();
+    const container = document.getElementById('recipe-results-container');
+
+    container.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 2rem; color: var(--text-muted);">Finding authentic recipes on YouTube...</div>';
+
+    try {
+      const params = new URLSearchParams({
+        q: query,
+        diet: activeDietFilter,
+        cuisine: activeCuisineFilter,
+        lang: '{{ profile.recipe_language if profile else "en" }}'
+      });
+
+      const res = await fetch(`/api/recipes/search?${params.toString()}`);
+      const data = await res.json();
+
+      container.innerHTML = '';
+
+      if (data.is_fallback || !data.videos || data.videos.length === 0) {
+        // Honest fallback card
+        const searchUrl = data.search_url || `https://www.youtube.com/results?search_query=${encodeURIComponent(query || 'healthy recipe')}`;
+        const card = document.createElement('div');
+        card.className = 'recipe-result-card';
+        card.style.gridColumn = '1/-1';
+        card.innerHTML = `
+          <div style="padding: 2rem; text-align: center;">
+            <div style="font-size: 2rem; margin-bottom: 0.5rem;">🔍</div>
+            <h4 style="font-size: 1.15rem; margin-bottom: 0.5rem;">Explore Recipes on YouTube</h4>
+            <p style="color: var(--text-secondary); max-width: 500px; margin: 0 auto 1.25rem; font-size: 0.9rem;">
+              Direct video search ready for: <strong>"${data.query || query || 'Healthy Balanced Meals'}"</strong>
+            </p>
+            <button 
+              class="vitalis-fuse-btn vitalis-fuse-btn--md"
+              data-fuse-btn="youtube"
+              data-url="${searchUrl}"
+              data-label-idle="Open YouTube Search ↗"
+              data-label-armed="Opening... (Esc)"
+              data-label-commit="Opening YouTube ↗">
+              Open YouTube Search ↗
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+        if (window.VitalisFuseButton) window.VitalisFuseButton.attachAll(container);
+        return;
+      }
+
+      data.videos.forEach(v => {
+        const card = document.createElement('div');
+        card.className = 'recipe-result-card';
+        card.innerHTML = `
+          <div class="recipe-thumbnail-wrap">
+            <img src="${v.thumbnail_url || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500'}" alt="${v.title}" loading="lazy">
+          </div>
+          <div class="recipe-content">
+            <div>
+              <h4>${v.title}</h4>
+              <div class="recipe-channel">📺 ${v.channel_title}</div>
+            </div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 1rem;">
+              <button 
+                class="vitalis-fuse-btn vitalis-fuse-btn--sm"
+                data-fuse-btn="youtube"
+                data-url="${v.watch_url}"
+                data-label-idle="Watch ↗"
+                data-label-armed="Opening... (Esc)"
+                data-label-commit="Opening YouTube ↗"
+                title="Watch on YouTube">
+                Watch ↗
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" onclick="recordTasteFeedback('${v.title.replace(/'/g, "\\'")}', 'not_my_taste', this)" style="font-size: 0.725rem;">
+                Not my taste
+              </button>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      if (window.VitalisFuseButton) window.VitalisFuseButton.attachAll(container);
+    } catch (err) {
+      container.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: var(--accent-rose); padding: 1.5rem;">Could not load recipes. Please check your network or try again.</div>';
+    }
+  }
+
+  async function openSwapModal(slot) {
+    currentSwapSlot = slot;
+    document.getElementById('swap-modal-title').textContent = `Swap ${slot.charAt(0).toUpperCase() + slot.slice(1)}`;
+    const container = document.getElementById('swap-alternatives-container');
+    container.innerHTML = '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Finding personalized alternatives...</div>';
+    document.getElementById('swap-modal').classList.add('open');
+
+    try {
+      const res = await fetch('/api/meals/swap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ meal_type: slot })
+      });
+      const data = await res.json();
+
+      container.innerHTML = '';
+      if (!data.alternatives || data.alternatives.length === 0) {
+        container.innerHTML = '<div style="color: var(--text-muted); text-align: center;">No further alternatives found for this slot.</div>';
+        return;
+      }
+
+      data.alternatives.forEach(alt => {
+        const row = document.createElement('div');
+        row.className = 'swap-alt-card';
+        row.innerHTML = `
+          <div>
+            <div style="font-weight: 600; color: #fff;">${alt.name}</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary);">${alt.desc}</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="applySwap('${slot}', '${alt.id}', '${alt.name.replace(/'/g, "\\'")}', '${alt.desc.replace(/'/g, "\\'")}', '${alt.why.replace(/'/g, "\\'")}')">
+            Use This
+          </button>
+        `;
+        container.appendChild(row);
+      });
+    } catch (err) {
+      container.innerHTML = '<div style="color: var(--accent-rose); text-align: center;">Error fetching meal alternatives.</div>';
+    }
+  }
+
+  function closeSwapModal() {
+    document.getElementById('swap-modal').classList.remove('open');
+  }
+
+  function applySwap(slot, altId, name, desc, why) {
+    const card = document.getElementById(`meal-card-${slot}`);
+    if (card) {
+      card.querySelector('h3').textContent = name;
+      card.querySelector('.meal-desc').textContent = desc;
+      card.querySelector('.meal-why').innerHTML = `<strong>Why this?</strong> ${why}`;
+      card.style.borderColor = 'var(--accent-cyan)';
+    }
+    closeSwapModal();
+  }
+
+  async function toggleMealComplete(slot, btn) {
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/meals/complete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ meal_type: slot, meal_name: document.querySelector(`#meal-card-${slot} h3`).textContent })
+      });
+      const data = await res.json();
+      if (data.status === 'success') {
+        const card = document.getElementById(`meal-card-${slot}`);
+        if (card) card.classList.add('completed');
+        btn.textContent = '✓ Logged';
+        btn.classList.remove('btn-outline-teal');
+        btn.classList.add('btn-secondary');
+      }
+    } catch (err) {
+      btn.disabled = false;
+    }
+  }
+
+  async function recordTasteFeedback(title, action, btn) {
+    btn.disabled = true;
+    btn.textContent = 'Recorded';
+    try {
+      await fetch('/api/meals/interaction', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: action, recipe_title: title })
+      });
+    } catch (err) {}
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    executeRecipeSearch();
+  });
+</script>
+{% endblock %}

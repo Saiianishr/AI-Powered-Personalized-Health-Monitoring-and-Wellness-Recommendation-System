@@ -9,7 +9,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from flask import Flask, render_template, jsonify, request
 
-from config import config_by_name
+from config import config_by_name, validate_oauth_config
 from app.extensions import db
 from app.services.error_service import ErrorTrackingService
 
@@ -25,9 +25,33 @@ def create_app(config_name: str = "default") -> Flask:
     # Load configuration
     if isinstance(config_name, type):
         cfg = config_name
+        cfg_name_str = getattr(config_name, "ENV", "custom")
     else:
         cfg = config_by_name.get(config_name, config_by_name["default"])
+        cfg_name_str = config_name
     app.config.from_object(cfg)
+    app.config["CONFIG_NAME"] = cfg_name_str
+
+    if cfg_name_str == "production" or app.config.get("ENV") == "production":
+        if "VITALIS_PUBLIC_BASE_URL" in os.environ:
+            app.config["VITALIS_PUBLIC_BASE_URL"] = os.environ["VITALIS_PUBLIC_BASE_URL"].strip().rstrip("/")
+
+    # Validate OAuth and public base URL configuration
+    validate_oauth_config(app.config)
+
+    # Configure reverse proxy support (ProxyFix)
+    # Active when ENABLE_PROXY_FIX is true OR in development/debug mode
+    # so that VS Code Port Forwarding (devtunnels.ms) and local proxies are recognized automatically.
+    if app.config.get("ENABLE_PROXY_FIX") or app.config.get("ENV") == "development" or app.config.get("DEBUG"):
+        from werkzeug.middleware.proxy_fix import ProxyFix
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=app.config.get("PROXY_FIX_X_FOR", 1),
+            x_proto=app.config.get("PROXY_FIX_X_PROTO", 1),
+            x_host=app.config.get("PROXY_FIX_X_HOST", 1),
+            x_port=app.config.get("PROXY_FIX_X_PORT", 1),
+            x_prefix=app.config.get("PROXY_FIX_X_PREFIX", 1),
+        )
 
     # Ensure required runtime directories exist
     for directory in [app.config["LOG_DIR"], app.config["DATA_DIR"], app.config["MODEL_DIR"]]:
@@ -61,6 +85,15 @@ def create_app(config_name: str = "default") -> Flask:
                 and app.config.get("APPLE_KEY_ID")
                 and app.config.get("APPLE_PRIVATE_KEY")
             ),
+            "firebase_configured": app.config.get("FIREBASE_CONFIGURED", False),
+            "firebase_config": {
+                "apiKey": app.config.get("FIREBASE_API_KEY", ""),
+                "authDomain": app.config.get("FIREBASE_AUTH_DOMAIN", ""),
+                "projectId": app.config.get("FIREBASE_PROJECT_ID", ""),
+                "storageBucket": app.config.get("FIREBASE_STORAGE_BUCKET", ""),
+                "messagingSenderId": app.config.get("FIREBASE_MESSAGING_SENDER_ID", ""),
+                "appId": app.config.get("FIREBASE_APP_ID", ""),
+            },
         }
 
     # Database initialization & safe migrations
@@ -97,9 +130,56 @@ def _apply_migrations(app: Flask) -> None:
                 if "auth_provider" not in columns:
                     conn.execute(text("ALTER TABLE users ADD COLUMN auth_provider VARCHAR(50) DEFAULT 'local'"))
                     changed = True
+                if "is_verified" not in columns:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT 1"))
+                    conn.execute(text("UPDATE users SET is_verified = 1 WHERE is_verified IS NULL"))
+                    changed = True
                 if changed:
                     conn.commit()
-                    app.logger.info("Database migration completed: schema updated non-destructively.")
+                    app.logger.info("Database migration completed: users schema updated non-destructively.")
+
+        if "daily_activities" in tables:
+            act_cols = [col["name"] for col in inspector.get_columns("daily_activities")]
+            with db.engine.connect() as conn:
+                act_changed = False
+                if "data_source" not in act_cols:
+                    conn.execute(text("ALTER TABLE daily_activities ADD COLUMN data_source VARCHAR(50) DEFAULT 'MANUAL'"))
+                    act_changed = True
+                if "source_name" not in act_cols:
+                    conn.execute(text("ALTER TABLE daily_activities ADD COLUMN source_name VARCHAR(100) DEFAULT 'Manual Entry'"))
+                    act_changed = True
+                if "confidence_score" not in act_cols:
+                    conn.execute(text("ALTER TABLE daily_activities ADD COLUMN confidence_score FLOAT DEFAULT 1.0"))
+                    act_changed = True
+                if "last_synced_at" not in act_cols:
+                    conn.execute(text("ALTER TABLE daily_activities ADD COLUMN last_synced_at DATETIME"))
+                    act_changed = True
+                if act_changed:
+                    conn.commit()
+                    app.logger.info("Database migration completed: daily_activities schema updated non-destructively.")
+
+        if "health_profiles" in tables:
+            hp_cols = [col["name"] for col in inspector.get_columns("health_profiles")]
+            with db.engine.connect() as conn:
+                hp_changed = False
+                if "cuisine_preferences" not in hp_cols:
+                    conn.execute(text("ALTER TABLE health_profiles ADD COLUMN cuisine_preferences VARCHAR(255) DEFAULT 'all'"))
+                    hp_changed = True
+                if "disliked_foods" not in hp_cols:
+                    conn.execute(text("ALTER TABLE health_profiles ADD COLUMN disliked_foods VARCHAR(255) DEFAULT ''"))
+                    hp_changed = True
+                if "cooking_preference" not in hp_cols:
+                    conn.execute(text("ALTER TABLE health_profiles ADD COLUMN cooking_preference VARCHAR(50) DEFAULT 'quick'"))
+                    hp_changed = True
+                if "recipe_language" not in hp_cols:
+                    conn.execute(text("ALTER TABLE health_profiles ADD COLUMN recipe_language VARCHAR(30) DEFAULT 'en'"))
+                    hp_changed = True
+                if "egg_preference" not in hp_cols:
+                    conn.execute(text("ALTER TABLE health_profiles ADD COLUMN egg_preference BOOLEAN DEFAULT 0"))
+                    hp_changed = True
+                if hp_changed:
+                    conn.commit()
+                    app.logger.info("Database migration completed: health_profiles schema updated non-destructively.")
     except Exception as e:
         app.logger.warning(f"Database schema migration check notice: {e}")
 
@@ -152,23 +232,29 @@ def _register_blueprints(app: Flask) -> None:
     from app.routes.dashboard import dashboard_bp
     from app.routes.profile import profile_bp
     from app.routes.activity import activity_bp
+    from app.routes.plan import plan_bp
+    from app.routes.insights import insights_bp
     from app.routes.recommendations import recommendations_bp
     from app.routes.progress import progress_bp
     from app.routes.weekly_report import weekly_report_bp
     from app.routes.assistant import assistant_bp
     from app.routes.admin import admin_bp
     from app.routes.api import api_bp
+    from app.routes.meals import meals_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(profile_bp)
     app.register_blueprint(activity_bp)
+    app.register_blueprint(plan_bp)
+    app.register_blueprint(insights_bp)
     app.register_blueprint(recommendations_bp)
     app.register_blueprint(progress_bp)
     app.register_blueprint(weekly_report_bp)
     app.register_blueprint(assistant_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
+    app.register_blueprint(meals_bp)
 
 
 def _register_error_handlers(app: Flask) -> None:

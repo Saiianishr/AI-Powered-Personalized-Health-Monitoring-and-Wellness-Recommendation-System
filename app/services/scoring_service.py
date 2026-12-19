@@ -149,3 +149,65 @@ class ScoringService:
                 db.session.rollback()
 
         return score_record
+
+    @staticmethod
+    def get_wellness_summary(score_record: Optional[WellnessScore]) -> Dict[str, Any]:
+        """
+        Produce a Gen-Z friendly, glanceable summary of the composite wellness score.
+        Clearly designated as lifestyle-oriented composite, not a clinical pathology diagnosis.
+        """
+        from typing import Tuple
+
+        if not score_record or score_record.total_score is None:
+            return {
+                "score": 0,
+                "label": "Ready to track",
+                "sublabel": "Log activity or sync health data to calculate today's score.",
+                "dimensions": [
+                    {"name": "Sleep", "status": "Pending", "color": "neutral", "value": 0},
+                    {"name": "Activity", "status": "Pending", "color": "neutral", "value": 0},
+                    {"name": "Hydration", "status": "Pending", "color": "neutral", "value": 0},
+                    {"name": "Consistency", "status": "Pending", "color": "neutral", "value": 0},
+                ],
+            }
+
+        score = int(round(score_record.total_score))
+        if score >= 85:
+            label = "You're crushing it!"
+            sublabel = "All your wellness habits are aligning exceptionally well today."
+        elif score >= 70:
+            label = "You're doing fairly well."
+            sublabel = "Solid progress across your daily habits."
+        elif score >= 50:
+            label = "Steady progress."
+            sublabel = "A few small adjustments will give your wellness a noticeable lift."
+        else:
+            label = "Needs a little boost."
+            sublabel = "Focus on small, easy steps like hydration and restful sleep."
+
+        def dim_status(val: float) -> Tuple[str, str]:
+            if val >= 75:
+                return "Good", "good"
+            elif val >= 50:
+                return "Improving", "steady"
+            else:
+                return "Needs attention", "attention"
+
+        sleep_status, sleep_col = dim_status(score_record.sleep_score or 0)
+        act_status, act_col = dim_status(score_record.activity_score or 0)
+        hyd_status, hyd_col = dim_status(score_record.hydration_score or 0)
+        con_score = score_record.consistency_score or 0
+        con_status = "Stable" if con_score >= 60 else "Building"
+        con_col = "good" if con_score >= 60 else "steady"
+
+        return {
+            "score": score,
+            "label": label,
+            "sublabel": sublabel,
+            "dimensions": [
+                {"name": "Sleep", "status": sleep_status, "color": sleep_col, "value": int(round(score_record.sleep_score or 0))},
+                {"name": "Activity", "status": act_status, "color": act_col, "value": int(round(score_record.activity_score or 0))},
+                {"name": "Hydration", "status": hyd_status, "color": hyd_col, "value": int(round(score_record.hydration_score or 0))},
+                {"name": "Consistency", "status": con_status, "color": con_col, "value": int(round(con_score))},
+            ],
+        }

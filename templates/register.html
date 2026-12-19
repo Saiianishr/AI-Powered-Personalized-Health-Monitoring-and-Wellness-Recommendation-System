@@ -49,10 +49,53 @@
           <input type="text" name="name" id="reg-name" class="form-control" placeholder="Jane Doe" value="{{ form.name or '' }}" required>
         </div>
         <div class="form-group">
-          <label class="form-label" for="reg-email">Email Address</label>
-          <input type="email" name="email" id="reg-email" class="form-control" placeholder="jane@example.com" value="{{ form.email or '' }}" required>
+          <label class="form-label" for="reg-email" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>Email Address</span>
+            <span id="email-verified-badge" style="display: none; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); padding: 1px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em;">
+              ✓ Verified
+            </span>
+          </label>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="email" name="email" id="reg-email" class="form-control" placeholder="jane@example.com" value="{{ form.email or '' }}" required autocomplete="email">
+            <button type="button" class="btn btn-secondary" id="btn-send-email-otp" onclick="VitalisEmailAuth.handleSendOtp()" style="white-space: nowrap; flex-shrink: 0; padding: 0.55rem 0.95rem; font-size: 0.85rem; font-weight: 600;">
+              <span id="btn-send-otp-text">Send OTP</span>
+            </button>
+          </div>
+          <span id="email-helper-text" style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.35rem; display: block;">
+            A 6-digit verification code will be sent to your inbox.
+          </span>
         </div>
       </div>
+
+      <!-- Section 1.1: Interactive Email OTP Verification Stage -->
+      <div id="email-otp-panel" style="display: none; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-md); padding: 1.25rem; margin: 0.75rem 0 1.25rem; box-shadow: 0 4px 16px rgba(0,0,0,0.3); transition: all 0.3s ease;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+          <div>
+            <h5 style="color: var(--accent-teal); font-size: 0.9rem; margin: 0; font-weight: 700; display: flex; align-items: center; gap: 0.4rem;">
+              <span>Enter 6-Digit Email Code</span>
+            </h5>
+            <p id="otp-sent-to-label" style="font-size: 0.8rem; color: var(--text-secondary); margin: 0.25rem 0 0;">
+              Code dispatched to <strong id="otp-display-email" style="color: var(--text-primary);"></strong>
+            </p>
+          </div>
+          <span id="otp-timer-display" style="font-size: 0.78rem; color: var(--accent-cyan); font-weight: 600;"></span>
+        </div>
+
+        <div id="email-otp-alert" class="alert" style="display: none; font-size: 0.82rem; padding: 0.6rem 0.85rem; margin-bottom: 0.85rem;"></div>
+
+        <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 170px;">
+            <input type="text" id="email-otp-input" class="form-control" placeholder="••••••" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" style="letter-spacing: 0.35em; font-family: 'SF Mono', Consolas, Monaco, monospace; font-size: 1.25rem; font-weight: 700; text-align: center;" aria-label="6-Digit OTP Code">
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-verify-email-otp" onclick="VitalisEmailAuth.handleVerifyOtp()" style="padding: 0.6rem 1.15rem; font-weight: 600; font-size: 0.85rem;">
+            <span id="btn-verify-otp-text">Verify Code</span>
+          </button>
+          <button type="button" class="btn btn-secondary" id="btn-resend-email-otp" onclick="VitalisEmailAuth.handleResendOtp()" style="padding: 0.6rem 0.95rem; font-size: 0.82rem;" disabled>
+            <span id="btn-resend-otp-text">Resend Code</span>
+          </button>
+        </div>
+      </div>
+
       <div class="form-group">
         <label class="form-label" for="reg-password">Password (Minimum 8 characters)</label>
         <input type="password" name="password" id="reg-password" class="form-control" placeholder="••••••••" minlength="8" required>
@@ -146,4 +189,250 @@
     </p>
   </div>
 </div>
+
+<script>
+/**
+ * Vitalis AI Client-Side Email OTP Controller
+ * Handles sending, verifying, resend cooldowns, error/success banners,
+ * and registration submission guards.
+ */
+const VitalisEmailAuth = {
+  isVerified: false,
+  verifiedEmail: '',
+  isSending: false,
+  isVerifying: false,
+  cooldownRemaining: 0,
+  timerInterval: null,
+
+  showAlert(message, type = 'danger') {
+    const alertBox = document.getElementById('email-otp-alert');
+    if (!alertBox) return;
+    alertBox.className = `alert alert-${type}`;
+    alertBox.textContent = message;
+    alertBox.style.display = 'block';
+  },
+
+  hideAlert() {
+    const alertBox = document.getElementById('email-otp-alert');
+    if (alertBox) alertBox.style.display = 'none';
+  },
+
+  startCooldown(seconds = 30) {
+    this.cooldownRemaining = seconds;
+    const resendBtn = document.getElementById('btn-resend-email-otp');
+    const resendText = document.getElementById('btn-resend-otp-text');
+    const timerDisplay = document.getElementById('otp-timer-display');
+
+    if (resendBtn) resendBtn.disabled = true;
+
+    if (this.timerInterval) clearInterval(this.timerInterval);
+
+    this.timerInterval = setInterval(() => {
+      this.cooldownRemaining -= 1;
+      if (this.cooldownRemaining <= 0) {
+        clearInterval(this.timerInterval);
+        this.timerInterval = null;
+        if (resendBtn) resendBtn.disabled = false;
+        if (resendText) resendText.textContent = 'Resend Code';
+        if (timerDisplay) timerDisplay.textContent = '';
+      } else {
+        if (resendText) resendText.textContent = `Resend (${this.cooldownRemaining}s)`;
+        if (timerDisplay) timerDisplay.textContent = `Resend in ${this.cooldownRemaining}s`;
+      }
+    }, 1000);
+  },
+
+  async handleSendOtp() {
+    const emailInput = document.getElementById('reg-email');
+    const email = (emailInput?.value || '').trim().toLowerCase();
+
+    if (!email || !email.includes('@') || !email.includes('.')) {
+      this.showAlert('Please enter a valid email address to receive your OTP code.', 'warning');
+      emailInput?.focus();
+      return;
+    }
+
+    if (this.isSending) return;
+    this.isSending = true;
+    this.hideAlert();
+
+    const sendBtn = document.getElementById('btn-send-email-otp');
+    const sendBtnText = document.getElementById('btn-send-otp-text');
+    if (sendBtn) sendBtn.disabled = true;
+    if (sendBtnText) sendBtnText.textContent = 'Sending...';
+
+    try {
+      const response = await fetch('{{ url_for("auth.email_send_otp") }}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({ email: email, purpose: 'signup' }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        // Show panel
+        const panel = document.getElementById('email-otp-panel');
+        if (panel) panel.style.display = 'block';
+
+        const displayEmail = document.getElementById('otp-display-email');
+        if (displayEmail) displayEmail.textContent = data.masked_email || email;
+
+        this.showAlert(data.message || 'Verification code sent! Please check your inbox.', 'success');
+        this.startCooldown(30);
+
+        // Autofill if in dev/mock environment
+        const otpInput = document.getElementById('email-otp-input');
+        if (data.dev_code && otpInput) {
+          otpInput.value = data.dev_code;
+        }
+        otpInput?.focus();
+      } else {
+        const errorMsg = data.error || 'Failed to dispatch verification code. Please try again.';
+        this.showAlert(errorMsg, 'danger');
+      }
+    } catch (err) {
+      this.showAlert('Network error while requesting verification code. Please check your connection.', 'danger');
+    } finally {
+      this.isSending = false;
+      if (sendBtn) sendBtn.disabled = false;
+      if (sendBtnText) sendBtnText.textContent = 'Send OTP';
+    }
+  },
+
+  async handleVerifyOtp() {
+    const emailInput = document.getElementById('reg-email');
+    const email = (emailInput?.value || '').trim().toLowerCase();
+    const otpInput = document.getElementById('email-otp-input');
+    const otp = (otpInput?.value || '').trim();
+
+    if (!otp || otp.length !== 6 || !/^\d{6}$/.test(otp)) {
+      this.showAlert('Please enter the full 6-digit verification code.', 'warning');
+      otpInput?.focus();
+      return;
+    }
+
+    if (this.isVerifying) return;
+    this.isVerifying = true;
+    this.hideAlert();
+
+    const verifyBtn = document.getElementById('btn-verify-email-otp');
+    const verifyBtnText = document.getElementById('btn-verify-otp-text');
+    if (verifyBtn) verifyBtn.disabled = true;
+    if (verifyBtnText) verifyBtnText.textContent = 'Verifying...';
+
+    try {
+      const response = await fetch('{{ url_for("auth.email_verify_otp") }}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: JSON.stringify({ email: email, otp: otp, purpose: 'signup' }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        this.isVerified = true;
+        this.verifiedEmail = email;
+
+        this.showAlert('✓ Email successfully verified! You may now complete your registration.', 'success');
+
+        // Show verified badge
+        const badge = document.getElementById('email-verified-badge');
+        if (badge) badge.style.display = 'inline-block';
+
+        // Lock email input
+        if (emailInput) {
+          emailInput.readOnly = true;
+          emailInput.style.borderColor = '#10b981';
+        }
+
+        // Hide Send OTP button
+        const sendBtn = document.getElementById('btn-send-email-otp');
+        if (sendBtn) sendBtn.style.display = 'none';
+
+        // Disable OTP input and verify button
+        if (otpInput) otpInput.disabled = true;
+        if (verifyBtn) {
+          verifyBtn.disabled = true;
+          if (verifyBtnText) verifyBtnText.textContent = 'Verified ✓';
+          verifyBtn.classList.remove('btn-primary');
+          verifyBtn.classList.add('btn-secondary');
+        }
+
+        const resendBtn = document.getElementById('btn-resend-email-otp');
+        if (resendBtn) resendBtn.style.display = 'none';
+      } else {
+        const errorMsg = data.error || 'Verification code is invalid or has expired.';
+        this.showAlert(errorMsg, 'danger');
+        otpInput?.focus();
+      }
+    } catch (err) {
+      this.showAlert('Network error while verifying code. Please try again.', 'danger');
+    } finally {
+      this.isVerifying = false;
+      if (!this.isVerified && verifyBtn) {
+        verifyBtn.disabled = false;
+        if (verifyBtnText) verifyBtnText.textContent = 'Verify Code';
+      }
+    }
+  },
+
+  handleResendOtp() {
+    if (this.cooldownRemaining > 0) return;
+    this.handleSendOtp();
+  }
+};
+
+// Form submission guard and email change listener
+document.addEventListener('DOMContentLoaded', () => {
+  const registerForm = document.getElementById('register-form');
+  const regEmail = document.getElementById('reg-email');
+
+  // Guard against submission without email OTP verification
+  if (registerForm) {
+    registerForm.addEventListener('submit', (e) => {
+      const email = (regEmail?.value || '').trim().toLowerCase();
+
+      // Check if email OTP verification was completed for this email
+      if (!VitalisEmailAuth.isVerified || email !== VitalisEmailAuth.verifiedEmail) {
+        e.preventDefault();
+        VitalisEmailAuth.showAlert('Please verify your email with the 6-digit OTP code before creating your profile.', 'danger');
+        const panel = document.getElementById('email-otp-panel');
+        if (panel) panel.style.display = 'block';
+        document.getElementById('reg-email')?.focus();
+        return false;
+      }
+
+      // Prevent duplicate double-clicks while submitting
+      const submitBtn = document.getElementById('btn-submit-register');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Establishing Profile...';
+      }
+    });
+  }
+
+  // Reset verification state if user alters email
+  if (regEmail) {
+    regEmail.addEventListener('input', () => {
+      if (VitalisEmailAuth.isVerified && regEmail.value.trim().toLowerCase() !== VitalisEmailAuth.verifiedEmail) {
+        VitalisEmailAuth.isVerified = false;
+        VitalisEmailAuth.verifiedEmail = '';
+        const badge = document.getElementById('email-verified-badge');
+        if (badge) badge.style.display = 'none';
+        const sendBtn = document.getElementById('btn-send-email-otp');
+        if (sendBtn) sendBtn.style.display = 'inline-block';
+        regEmail.readOnly = false;
+        regEmail.style.borderColor = '';
+      }
+    });
+  }
+});
+</script>
 {% endblock %}

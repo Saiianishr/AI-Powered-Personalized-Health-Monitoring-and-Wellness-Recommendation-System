@@ -93,9 +93,22 @@ def index():
 
         return redirect(url_for("activity.index"))
 
+    from app.services.health_sync_service import HealthSyncService
+    from app.services.drift_service import RoutineDriftService
+
     # Fetch today's activity and user longitudinal activity history (newest first)
     today_act = DailyActivity.query.filter_by(user_id=user.id, date=today).first()
+    if not today_act:
+        try:
+            today_act = HealthSyncService.aggregate_user_date(user_id=user.id, target_date=today)
+        except Exception:
+            pass
+
     history = DailyActivity.query.filter_by(user_id=user.id).order_by(DailyActivity.date.desc()).all()
+
+    health_connection = HealthSyncService.get_connection_status(user_id=user.id)
+    routine_drift = RoutineDriftService.detect_routine_drift(user_id=user.id, target_date=today)
+    diagnostics = HealthSyncService.get_development_diagnostics(user_id=user.id)
 
     return render_template(
         "activity.html",
@@ -104,4 +117,7 @@ def index():
         today_activity=today_act,
         history=history,
         profile=user.profile,
+        health_connection=health_connection,
+        routine_drift=routine_drift,
+        diagnostics=diagnostics,
     )

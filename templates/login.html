@@ -2,6 +2,12 @@
 
 {% block title %}Sign In — Vitalis AI{% endblock %}
 
+{% block extra_head %}
+<!-- Firebase Web SDK v10 (compat modules for authentication) -->
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+{% endblock %}
+
 {% block content %}
 <div style="max-width: 440px; margin: 3rem auto;">
   <div class="card" id="login-card">
@@ -114,8 +120,11 @@
             </select>
             <input type="tel" id="phone-number-input" class="form-control" placeholder="98765 43210" required autocomplete="tel-national" aria-label="Phone Number">
           </div>
-          <span style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.35rem; display: block;">We will send a 4-digit verification code via SMS</span>
+          <span style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.35rem; display: block;">We will send a 6-digit verification code via SMS</span>
         </div>
+
+        <!-- Invisible reCAPTCHA Container for Firebase Web Phone Auth -->
+        <div id="recaptcha-container" style="margin: 0.5rem 0;"></div>
 
         <button type="submit" class="btn btn-primary" id="btn-send-otp" style="width: 100%; margin-top: 0.5rem;">
           <span>Send OTP</span>
@@ -140,7 +149,7 @@
 
       <!-- OTP Animation & Input Stage (Adapted from CodePen Reference) -->
       <div class="otp-stage" id="otp-stage">
-        <!-- 4 OTP Boxes Container -->
+        <!-- 6 OTP Boxes Container -->
         <div class="otp-row" id="otp-boxes-row">
           <div class="otp-box" id="box-0" data-index="0">
             <span class="otp-digit" id="digit-0"></span>
@@ -154,6 +163,12 @@
           <div class="otp-box" id="box-3" data-index="3">
             <span class="otp-digit" id="digit-3"></span>
           </div>
+          <div class="otp-box" id="box-4" data-index="4">
+            <span class="otp-digit" id="digit-4"></span>
+          </div>
+          <div class="otp-box" id="box-5" data-index="5">
+            <span class="otp-digit" id="digit-5"></span>
+          </div>
         </div>
 
         <!-- Layered Digit Inputs for Keyboard, Mobile & Paste -->
@@ -162,6 +177,8 @@
           <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="otp-input-field" id="otp-input-1" data-index="1" aria-label="OTP Digit 2">
           <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="otp-input-field" id="otp-input-2" data-index="2" aria-label="OTP Digit 3">
           <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="otp-input-field" id="otp-input-3" data-index="3" aria-label="OTP Digit 4">
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="otp-input-field" id="otp-input-4" data-index="4" aria-label="OTP Digit 5">
+          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" class="otp-input-field" id="otp-input-5" data-index="5" aria-label="OTP Digit 6">
         </div>
 
         <!-- Progress Ring & Success Indicator (initially hidden) -->
@@ -224,24 +241,109 @@ function fillCredentials(email, pass) {
   document.getElementById('login-password').value = pass;
 }
 
+// Injected Firebase Web Configuration from Flask backend context
+window.__FIREBASE_CONFIG__ = {{ firebase_config|tojson|safe if firebase_config else '{}' }};
+
 /**
  * Vitalis AI Phone & OTP Verification Controller
- * Adapted directly from CodePen OTP Verify Animation source of truth:
- * - fillDigits()
- * - moveToCircle()
- * - spinBoxes() with orbit and counter-rotation
- * - verified state
- * - runLoader() circular progress ring with requestAnimationFrame
- * - showSuccess() pulse and checkmark animation
+ * Integrates Firebase Web Phone Authentication:
+ * - signInWithPhoneNumber() + invisible reCAPTCHA verifier
+ * - 6-digit OTP input boxes & keyboard/paste handlers
+ * - confirmationResult.confirm(code) + Firebase ID token verification
+ * - CodePen animation sequence (moveToCircle -> orbit -> verified -> runLoader -> showSuccess)
  */
 const VitalisPhoneAuth = {
   currentPhone: '',
   timerInterval: null,
   cooldownRemaining: 0,
   isVerifying: false,
+  isSending: false,
+  recaptchaVerifier: null,
+  confirmationResult: null,
 
   init() {
     this.setupOtpInputEvents();
+    this.initFirebase();
+  },
+
+  initFirebase() {
+    if (typeof firebase !== 'undefined' && window.__FIREBASE_CONFIG__ && window.__FIREBASE_CONFIG__.apiKey) {
+      if (!firebase.apps || !firebase.apps.length) {
+        try {
+          firebase.initializeApp(window.__FIREBASE_CONFIG__);
+          console.log('[Vitalis AI] Firebase Web Auth initialized.');
+        } catch (e) {
+          console.error('[Vitalis AI] Firebase initializeApp error:', e);
+        }
+      }
+    }
+  },
+
+  getRecaptchaVerifier() {
+    if (!this.recaptchaVerifier && typeof firebase !== 'undefined') {
+      try {
+        this.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
+          size: 'invisible',
+          callback: () => {
+            // reCAPTCHA solved
+          },
+          'expired-callback': () => {
+            this.showPhoneError('reCAPTCHA expired. Please try sending OTP again.');
+            this.resetRecaptcha();
+          }
+        });
+      } catch (err) {
+        console.error('Failed to create RecaptchaVerifier:', err);
+      }
+    }
+    return this.recaptchaVerifier;
+  },
+
+  resetRecaptcha() {
+    if (this.recaptchaVerifier) {
+      try {
+        if (typeof this.recaptchaVerifier.clear === 'function') {
+          this.recaptchaVerifier.clear();
+        }
+      } catch (e) {
+        console.warn('reCAPTCHA clear error:', e);
+      }
+      this.recaptchaVerifier = null;
+    }
+    const container = document.getElementById('recaptcha-container');
+    if (container) container.innerHTML = '';
+  },
+
+  mapFirebaseError(err) {
+    if (!err) return null;
+    const code = err.code || '';
+    switch (code) {
+      case 'auth/invalid-phone-number':
+        return 'Invalid phone number format. Please check the country code and number.';
+      case 'auth/missing-phone-number':
+        return 'Phone number is required.';
+      case 'auth/quota-exceeded':
+        return 'SMS quota exceeded for this Firebase project. Please check Firebase Console billing or try again later.';
+      case 'auth/too-many-requests':
+        return 'Too many SMS requests sent to this number. Please wait a few minutes before trying again.';
+      case 'auth/captcha-check-failed':
+        return 'reCAPTCHA verification failed or was cancelled. Please try sending OTP again.';
+      case 'auth/invalid-app-credential':
+      case 'auth/app-not-authorized':
+        return 'Firebase authorization error: This domain is not authorized. Add your domain (e.g. localhost) in Firebase Console -> Authentication -> Settings -> Authorized domains.';
+      case 'auth/network-request-failed':
+        return 'Network error: Unable to reach Firebase. Please check your internet connection.';
+      case 'auth/invalid-verification-code':
+        return 'Incorrect verification code. Please check the 6 digits and try again.';
+      case 'auth/code-expired':
+        return 'Verification code has expired. Please click "Resend code" for a new code.';
+      case 'auth/session-expired':
+        return 'Verification session has expired. Please request a new code.';
+      case 'auth/operation-not-allowed':
+        return 'Phone authentication is disabled in Firebase. Enable Phone provider in Firebase Console -> Authentication -> Sign-in method.';
+      default:
+        return err.message || null;
+    }
   },
 
   showStandardLogin() {
@@ -322,6 +424,7 @@ const VitalisPhoneAuth = {
 
   async handleSendOtp(e) {
     if (e) e.preventDefault();
+    if (this.isSending) return;
     this.clearErrors();
 
     const countryCode = document.getElementById('phone-country-code').value.trim();
@@ -332,37 +435,62 @@ const VitalisPhoneAuth = {
       return;
     }
 
-    const fullPhone = countryCode + rawNumber.replace(/\D/g, '');
+    const cleanDigits = rawNumber.replace(/\D/g, '');
+    if (cleanDigits.length < 8 || cleanDigits.length > 15) {
+      this.showPhoneError('Please enter a valid phone number.');
+      return;
+    }
+
+    const fullPhone = countryCode + cleanDigits;
     this.currentPhone = fullPhone;
+
+    const hasFirebase = typeof firebase !== 'undefined' &&
+                        window.__FIREBASE_CONFIG__ &&
+                        Boolean(window.__FIREBASE_CONFIG__.apiKey);
 
     const sendBtn = document.getElementById('btn-send-otp');
     if (sendBtn) {
       sendBtn.disabled = true;
       sendBtn.innerHTML = '<span>Sending code...</span>';
     }
+    this.isSending = true;
 
     try {
-      const res = await fetch('/auth/phone/send-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: fullPhone })
-      });
-      const data = await res.json();
+      if (hasFirebase) {
+        // Genuinely trigger Firebase Web Phone Authentication SMS dispatch
+        this.resetRecaptcha();
+        const appVerifier = this.getRecaptchaVerifier();
+        const confirmationResult = await firebase.auth().signInWithPhoneNumber(fullPhone, appVerifier);
+        this.confirmationResult = confirmationResult;
+        window.confirmationResult = confirmationResult;
 
-      if (!res.ok || !data.success) {
-        this.showPhoneError(data.error || 'Failed to send verification code. Please try again.');
-        return;
-      }
+        // ONLY on verified success: show OTP verification screen
+        this.showOtpVerification(this.maskPhone(fullPhone));
+      } else {
+        // Fallback for offline development / testing environments without Firebase Web credentials
+        const res = await fetch('/auth/phone/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: fullPhone })
+        });
+        const data = await res.json();
 
-      this.showOtpVerification(data.masked_phone || fullPhone);
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to send verification code. Please configure Firebase API credentials in .env.');
+        }
 
-      // In debug mode, log development code for testing convenience
-      if (data.dev_code) {
-        console.log('[Vitalis AI Dev] Verification code is:', data.dev_code);
+        this.showOtpVerification(data.masked_phone || this.maskPhone(fullPhone));
+        if (data.dev_code) {
+          console.log('[Vitalis AI Dev] Verification code is:', data.dev_code);
+        }
       }
     } catch (err) {
-      this.showPhoneError('A network error occurred. Please try again.');
+      console.error('Send OTP failure:', err);
+      this.resetRecaptcha();
+      const userMessage = this.mapFirebaseError(err) || err.message || 'Failed to send SMS OTP. Please try again.';
+      this.showPhoneError(userMessage);
     } finally {
+      this.isSending = false;
       if (sendBtn) {
         sendBtn.disabled = false;
         sendBtn.innerHTML = '<span>Send OTP</span>';
@@ -371,32 +499,58 @@ const VitalisPhoneAuth = {
   },
 
   async handleResendOtp() {
-    if (this.cooldownRemaining > 0) return;
+    if (this.cooldownRemaining > 0 || this.isSending) return;
     this.clearErrors();
 
     const resendBtn = document.getElementById('btn-resend-otp');
-    if (resendBtn) resendBtn.textContent = 'Sending...';
+    if (resendBtn) {
+      resendBtn.style.pointerEvents = 'none';
+      resendBtn.textContent = 'Sending...';
+    }
+    this.isSending = true;
+
+    const hasFirebase = typeof firebase !== 'undefined' &&
+                        window.__FIREBASE_CONFIG__ &&
+                        Boolean(window.__FIREBASE_CONFIG__.apiKey);
 
     try {
-      const res = await fetch('/auth/phone/send-otp', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: this.currentPhone })
-      });
-      const data = await res.json();
+      if (hasFirebase) {
+        this.resetRecaptcha();
+        const appVerifier = this.getRecaptchaVerifier();
+        const confirmationResult = await firebase.auth().signInWithPhoneNumber(this.currentPhone, appVerifier);
+        this.confirmationResult = confirmationResult;
+        window.confirmationResult = confirmationResult;
 
-      if (!res.ok || !data.success) {
-        this.showOtpError(data.error || 'Failed to resend code.');
-        if (resendBtn) resendBtn.textContent = 'Resend code';
-        return;
+        this.startResendCooldown(30);
+        this.resetOtpStage();
+        this.focusFirstInput();
+      } else {
+        const res = await fetch('/auth/phone/send-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: this.currentPhone })
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Failed to resend code.');
+        }
+
+        this.startResendCooldown(30);
+        this.resetOtpStage();
+        this.focusFirstInput();
       }
-
-      this.startResendCooldown(30);
-      this.resetOtpStage();
-      this.focusFirstInput();
     } catch (err) {
-      this.showOtpError('Network error while resending code.');
-      if (resendBtn) resendBtn.textContent = 'Resend code';
+      console.error('Resend OTP error:', err);
+      this.resetRecaptcha();
+      const userMessage = this.mapFirebaseError(err) || err.message || 'Network error while resending code.';
+      this.showOtpError(userMessage);
+      if (resendBtn) {
+        resendBtn.style.pointerEvents = 'auto';
+        resendBtn.textContent = 'Resend code';
+      }
+    } finally {
+      this.isSending = false;
     }
   },
 
@@ -432,7 +586,7 @@ const VitalisPhoneAuth = {
   },
 
   setupOtpInputEvents() {
-    const inputs = [0, 1, 2, 3].map(i => document.getElementById(`otp-input-${i}`));
+    const inputs = [0, 1, 2, 3, 4, 5].map(i => document.getElementById(`otp-input-${i}`));
 
     inputs.forEach((input, index) => {
       if (!input) return;
@@ -444,13 +598,13 @@ const VitalisPhoneAuth = {
           input.value = char;
           this.setDigit(index, char);
 
-          // Auto-advance
-          if (index < 3) {
+          // Auto-advance to next input
+          if (index < 5 && inputs[index + 1]) {
             inputs[index + 1].focus();
           } else {
-            // Auto submit when all 4 filled
+            // Auto submit when all 6 digits filled
             const completeOtp = this.getEnteredOtp();
-            if (completeOtp.length === 4) {
+            if (completeOtp.length === 6) {
               this.handleVerifyOtp();
             }
           }
@@ -461,7 +615,7 @@ const VitalisPhoneAuth = {
 
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Backspace') {
-          if (!input.value && index > 0) {
+          if (!input.value && index > 0 && inputs[index - 1]) {
             inputs[index - 1].focus();
             inputs[index - 1].value = '';
             this.setDigit(index - 1, '');
@@ -469,9 +623,9 @@ const VitalisPhoneAuth = {
             input.value = '';
             this.setDigit(index, '');
           }
-        } else if (e.key === 'ArrowLeft' && index > 0) {
+        } else if (e.key === 'ArrowLeft' && index > 0 && inputs[index - 1]) {
           inputs[index - 1].focus();
-        } else if (e.key === 'ArrowRight' && index < 3) {
+        } else if (e.key === 'ArrowRight' && index < 5 && inputs[index + 1]) {
           inputs[index + 1].focus();
         } else if (e.key === 'Enter') {
           e.preventDefault();
@@ -483,15 +637,15 @@ const VitalisPhoneAuth = {
         e.preventDefault();
         const text = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '');
         if (text) {
-          for (let i = 0; i < 4; i++) {
-            if (i < text.length) {
+          for (let i = 0; i < 6; i++) {
+            if (i < text.length && inputs[i]) {
               inputs[i].value = text[i];
               this.setDigit(i, text[i]);
             }
           }
-          const nextIdx = Math.min(text.length, 3);
-          inputs[nextIdx].focus();
-          if (text.length >= 4) {
+          const nextIdx = Math.min(text.length, 5);
+          if (inputs[nextIdx]) inputs[nextIdx].focus();
+          if (text.length >= 6) {
             this.handleVerifyOtp();
           }
         }
@@ -526,7 +680,7 @@ const VitalisPhoneAuth = {
 
   getEnteredOtp() {
     let otp = '';
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const el = document.getElementById(`otp-input-${i}`);
       if (el && el.value) otp += el.value.trim();
     }
@@ -576,7 +730,7 @@ const VitalisPhoneAuth = {
       headerSubtitle.innerHTML = `Enter the code sent to <strong id="otp-masked-phone" style="color: var(--text-primary);">${this.currentPhone ? VitalisPhoneAuth.maskPhone(this.currentPhone) : '+91 •••• 42'}</strong>`;
     }
 
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const input = document.getElementById(`otp-input-${i}`);
       if (input) input.value = '';
       this.setDigit(i, '');
@@ -610,8 +764,8 @@ const VitalisPhoneAuth = {
     this.clearErrors();
 
     const otp = this.getEnteredOtp();
-    if (otp.length !== 4) {
-      this.showOtpError('Please enter all 4 digits of the verification code.');
+    if (otp.length !== 6) {
+      this.showOtpError('Please enter all 6 digits of the verification code.');
       return;
     }
 
@@ -623,47 +777,56 @@ const VitalisPhoneAuth = {
     }
 
     try {
-      // Step 0: Real backend verification
+      let idToken = null;
+
+      // 1. If Firebase confirmationResult exists, verify code with Firebase client-side first
+      if (this.confirmationResult) {
+        const userCredential = await this.confirmationResult.confirm(otp);
+        idToken = await userCredential.user.getIdToken();
+      }
+
+      // 2. Validate Firebase ID token on Flask backend (or fallback if direct test mode)
+      const payload = idToken
+        ? { id_token: idToken, phone: this.currentPhone }
+        : { phone: this.currentPhone, otp: otp };
+
       const res = await fetch('/auth/phone/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: this.currentPhone, otp: otp })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        this.isVerifying = false;
-        if (verifyBtn) {
-          verifyBtn.disabled = false;
-          verifyBtn.innerHTML = '<span>Verify OTP</span>';
-        }
-        this.showOtpError(data.error || 'That code is incorrect. Please try again.');
-
-        // Shake animation on error
-        const row = document.getElementById('otp-boxes-row');
-        if (row) {
-          row.classList.add('shake');
-          setTimeout(() => row.classList.remove('shake'), 450);
-        }
-        for (let i = 0; i < 4; i++) {
-          const input = document.getElementById(`otp-input-${i}`);
-          if (input) input.value = '';
-          this.setDigit(i, '');
-        }
-        this.focusFirstInput();
-        return;
+        throw new Error(data.error || 'Verification failed. Please check the code and try again.');
       }
 
-      // ONLY IF OTP IS VALID: Execute the CodePen Animation Sequence!
+      // 3. ONLY IF SERVER VALIDATES: Execute the CodePen Animation Sequence!
       await this.runVerificationAnimation(data.redirect_url || '/dashboard');
 
     } catch (err) {
+      console.error('Verify OTP failure:', err);
       this.isVerifying = false;
       if (verifyBtn) {
         verifyBtn.disabled = false;
         verifyBtn.innerHTML = '<span>Verify OTP</span>';
       }
-      this.showOtpError('A network error occurred. Please try again.');
+
+      const userMessage = this.mapFirebaseError(err) || err.message || 'That code is incorrect. Please try again.';
+      this.showOtpError(userMessage);
+
+      // Shake animation on error
+      const row = document.getElementById('otp-boxes-row');
+      if (row) {
+        row.classList.add('shake');
+        setTimeout(() => row.classList.remove('shake'), 450);
+      }
+      for (let i = 0; i < 6; i++) {
+        const input = document.getElementById(`otp-input-${i}`);
+        if (input) input.value = '';
+        this.setDigit(i, '');
+      }
+      this.focusFirstInput();
     }
   },
 
@@ -671,7 +834,7 @@ const VitalisPhoneAuth = {
     return new Promise((resolve) => {
       const stage = document.getElementById('otp-stage');
       const row = document.getElementById('otp-boxes-row');
-      const boxes = [0, 1, 2, 3].map(i => document.getElementById(`box-${i}`));
+      const boxes = [0, 1, 2, 3, 4, 5].map(i => document.getElementById(`box-${i}`));
       const loaderWrap = document.getElementById('loader-wrap');
       const actions = document.getElementById('otp-actions-container');
 

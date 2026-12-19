@@ -13,6 +13,7 @@ class User(db.Model):
     name = db.Column(db.String(100), nullable=False)
     role = db.Column(db.String(20), nullable=False, default="user")  # 'user', 'admin'
     is_demo = db.Column(db.Boolean, default=False)
+    is_verified = db.Column(db.Boolean, default=True, nullable=False)
     google_id = db.Column(db.String(120), unique=True, nullable=True, index=True)
     apple_id = db.Column(db.String(120), unique=True, nullable=True, index=True)
     phone_number = db.Column(db.String(30), unique=True, nullable=True, index=True)
@@ -46,6 +47,7 @@ class User(db.Model):
             "name": self.name,
             "role": self.role,
             "is_demo": self.is_demo,
+            "is_verified": self.is_verified,
             "google_id": self.google_id,
             "apple_id": self.apple_id,
             "phone_number": self.phone_number,

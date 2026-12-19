@@ -105,14 +105,30 @@ class RecommendationService:
         features = pred_result["features"]
         top_factors = pred_result.get("top_factors", [])
 
-        # Build traceable explanation string
-        factors_text = "; ".join(top_factors) if top_factors else "Standard baseline lifestyle profile"
+        # Incorporate Routine Drift Intelligence for Context-Aware Personalization
+        from app.services.drift_service import RoutineDriftService
+        drift_data = RoutineDriftService.detect_routine_drift(user_id=user_id, target_date=target_date)
+
+        # Context-aware factors
+        plain_factors = []
+        if drift_data.get("has_drift"):
+            for dim in drift_data.get("dimensions", []):
+                if dim.get("status") in ["lower", "higher"]:
+                    plain_factors.append(dim["message"])
+
+        if not plain_factors:
+            if top_factors:
+                for tf in top_factors[:3]:
+                    # Clean any internal jargon
+                    clean_tf = tf.replace("_", " ").replace("==", " is ").replace("<=", " under ").replace(">=", " over ")
+                    plain_factors.append(clean_tf)
+            else:
+                plain_factors.append("Your routine is steady and tracking with your established lifestyle profile.")
+
+        factors_text = " ".join(plain_factors)
         explanation = (
-            f"Focus Area: {category.replace('_', ' ').title()}. "
-            f"Primary factors influencing this guidance: {factors_text}."
+            f"Focus on {category.replace('_', ' ').title()}: {factors_text}"
         )
-        if is_fallback:
-            explanation += f" (Note: Safety fallback active - {fallback_level})"
 
         # Generate Diet Guidance
         diet_plan = get_curated_meal_plan(
@@ -231,3 +247,69 @@ class RecommendationService:
                 task = existing_titles[spec["title"]]
                 if not task.completed:
                     task.target_description = spec["target_description"]
+
+    @classmethod
+    def get_focus_item(cls, rec: Optional[Recommendation], user_id: Optional[int] = None) -> Dict[str, Any]:
+        """
+        Produce 'Today's Focus' — the single most actionable guidance area today.
+        Avoids recommendation overload (Part 19) and supports explainable 'Why?' progressive disclosure (Part 16).
+        """
+        if not rec:
+            return {
+                "title": "Daily Wellness Balance",
+                "category": "maintenance",
+                "icon": "✨",
+                "action": "Check in with your steps, hydration, and sleep on the Activity page.",
+                "why": "Vitalis personalizes your focus once your daily routine is recorded.",
+                "factors": ["Pending daily activity log"],
+                "target_description": "Record today's wellness check-in",
+                "other_tasks": [],
+            }
+
+        cat = rec.category.lower()
+        if "hydration" in cat:
+            icon = "💧"
+            title = "Hydration Focus"
+            action = f"Target {rec.hydration_target_liters:.1f}L of water throughout your day."
+        elif "sleep" in cat:
+            icon = "🌙"
+            title = "Sleep & Rest Rhythm"
+            action = f"Aim for {rec.sleep_target_hours:.1f} hours of restful sleep with a relaxing wind-down."
+        elif "activity" in cat:
+            icon = "👟"
+            title = "Daily Movement"
+            action = "Add a short walk or light active break to keep your rhythm going."
+        elif "recovery" in cat:
+            icon = "🧘"
+            title = "Active Recovery"
+            action = "Gentle stretching and mobility work to recharge without excessive strain."
+        elif "strength" in cat:
+            icon = "⚡"
+            title = "Strength & Endurance"
+            action = "Incorporate moderate resistance or bodyweight movement today."
+        else:
+            icon = "🥗"
+            title = "Metabolic Balance"
+            action = "Balanced whole-food meals supporting steady energy levels."
+
+        why_text = rec.explanation or "Tailored to align with your personal routine and wellness targets."
+        if ": " in why_text:
+            clean_why = why_text.split(": ", 1)[1]
+        else:
+            clean_why = why_text
+
+        tasks = rec.get_daily_tasks()
+        primary_task = tasks[0] if tasks else None
+        other_tasks = tasks[1:] if len(tasks) > 1 else []
+
+        return {
+            "title": title,
+            "category": rec.category,
+            "icon": icon,
+            "action": action,
+            "why": clean_why,
+            "primary_task": primary_task,
+            "other_tasks": other_tasks,
+            "hydration_target": rec.hydration_target_liters,
+            "sleep_target": rec.sleep_target_hours,
+        }

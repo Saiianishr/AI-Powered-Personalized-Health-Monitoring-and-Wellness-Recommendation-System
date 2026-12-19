@@ -1,234 +1,432 @@
 {% extends "base.html" %}
 
-{% block title %}Today's Activity — Vitalis AI{% endblock %}
+{% block title %}Activity — Vitalis AI{% endblock %}
 
 {% block content %}
-<div style="max-width: 1100px; margin: 0 auto;">
+<div style="max-width: 1000px; margin: 0 auto;">
+
+  <!-- Header & Sync Status Pill -->
   <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
     <div>
-      <h2>Today's Activity</h2>
-      <p style="color: var(--text-secondary); font-size: 0.92rem;">
-        Enter what you actually did today. Your recorded activity updates your Wellness Score, refines personalized recommendations, and builds your wellness progress.
-      </p>
+      <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-teal); font-weight: 700; margin-bottom: 0.2rem;">
+        DAILY TELEMETRY
+      </div>
+      <h1 style="font-size: 1.75rem; font-weight: 800; color: #fff; margin: 0;">Today's Health Activity</h1>
     </div>
-    {% if today_activity %}
-      <span class="badge badge-healthy" style="padding: 0.4rem 0.9rem; font-size: 0.85rem;">
-        ✓ Today's Record Active &bull; Editing Enabled
-      </span>
-    {% endif %}
+
+    <!-- Data Source Badge (Part 7) -->
+    <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+      {% if today_activity %}
+        <span class="badge {% if today_activity.data_source == 'HEALTH_CONNECT' %}badge-healthy{% else %}badge-info{% endif %}" style="font-size: 0.8rem; padding: 0.4rem 0.8rem;">
+          {{ today_activity.source_name or ('Synced from your health data' if today_activity.data_source == 'HEALTH_CONNECT' else 'Added manually') }}
+        </span>
+      {% endif %}
+
+      <button class="btn btn-secondary btn-sm" onclick="toggleManualEntry()" id="btn-toggle-manual" style="border-radius: 9999px;">
+        + Add manually
+      </button>
+    </div>
   </div>
 
-  <!-- Anomaly Alert Banner (Activity Insights) -->
+  <!-- Outlier / Data Confidence Notice (Part 12) -->
   {% if today_activity and today_activity.is_anomaly %}
-  <div class="alert alert-warning" id="anomaly-detection-banner">
+  <div class="alert alert-warning" id="anomaly-detection-banner" style="margin-bottom: 1.25rem;">
     <div style="display: flex; align-items: flex-start; gap: 0.75rem;">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <span style="font-size: 1.2rem;">⚠️</span>
       <div>
-        <strong style="display: block; font-size: 0.95rem;">Activity Insights &bull; Data Quality Notice:</strong>
-        <span>{{ today_activity.anomaly_reason or 'Unusual activity values detected relative to your historical pattern.' }}</span>
-        <div style="font-size: 0.8rem; margin-top: 0.25rem; opacity: 0.85;">
-          Note: This is a data consistency indicator to prevent entry typos, not a medical diagnostic assessment.
+        <strong style="display: block; font-size: 0.92rem; color: #fff;">Activity data looks unusual:</strong>
+        <span style="font-size: 0.85rem; color: #FEF3C7;">{{ today_activity.anomaly_reason or 'Values detected deviate from your typical baseline range.' }}</span>
+        <div style="font-size: 0.78rem; margin-top: 0.25rem; color: #FDE68A;">
+          Confidence adjusted to {{ (today_activity.confidence_score * 100)|int }}%. Vitalis allows review without discarding your recorded data.
         </div>
       </div>
     </div>
   </div>
   {% endif %}
 
-  <!-- Activity Logging Form & Today's Summary -->
-  <div class="grid-main-side" style="margin-bottom: 2rem;">
-    <!-- Form Card -->
-    <div class="card" id="activity-log-card">
-      <div class="card-header">
-        <span class="card-title">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-teal)" stroke-width="2.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          {% if today_activity %}Edit Today's Activity{% else %}Log Today's Activity{% endif %}
-        </span>
-        <span class="badge badge-info">{{ today.strftime('%B %d, %Y') }}</span>
+  <!-- 1. TODAY'S GLANCE METRICS (Part 23) -->
+  <div class="grid-4" style="margin-bottom: 1.5rem;">
+    <!-- Steps -->
+    <div class="metric-card" id="act-steps-box">
+      <div class="metric-header">
+        <span>Steps</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-teal)" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
       </div>
-
-      {% if today_activity %}
-      <div style="margin-bottom: 1.25rem; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-sm); padding: 0.75rem 1rem; font-size: 0.88rem; color: #a7f3d0;">
-        You have already logged activity for today. Submitting will update your existing record and recalculate your wellness score.
-      </div>
-      {% endif %}
-
-      <form method="POST" action="{{ url_for('activity.index') }}" id="activity-log-form">
-        <div class="grid-2">
-          <div class="form-group">
-            <label class="form-label" for="act-date">Date</label>
-            <input type="date" name="date" id="act-date" class="form-control" value="{{ today_activity.date.isoformat() if today_activity else today.isoformat() }}" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="act-steps">Steps Walked</label>
-            <input type="number" name="steps" id="act-steps" class="form-control" placeholder="e.g. 8500" value="{{ today_activity.steps if today_activity else '' }}" min="0" max="100000" required>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="form-group">
-            <label class="form-label" for="act-water">Water Intake (Liters)</label>
-            <input type="number" step="0.1" name="water_liters" id="act-water" class="form-control" placeholder="e.g. 2.4" value="{{ today_activity.water_liters if today_activity else '' }}" min="0.0" max="12.0" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="act-sleep">Sleep Duration (Hours)</label>
-            <input type="number" step="0.1" name="sleep_hours" id="act-sleep" class="form-control" placeholder="e.g. 7.5" value="{{ today_activity.sleep_hours if today_activity else '' }}" min="0.0" max="24.0" required>
-          </div>
-        </div>
-
-        <div class="grid-3">
-          <div class="form-group">
-            <label class="form-label" for="act-exercise">Exercise Duration (Minutes)</label>
-            <input type="number" name="exercise_minutes" id="act-exercise" class="form-control" placeholder="e.g. 35" value="{{ today_activity.exercise_minutes if today_activity else '' }}" min="0" max="720" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="act-type">Exercise Type</label>
-            <select name="exercise_type" id="act-type" class="form-select">
-              <option value="walking" {% if today_activity and today_activity.exercise_type == 'walking' %}selected{% endif %}>Walking / Strolling</option>
-              <option value="running" {% if today_activity and today_activity.exercise_type == 'running' %}selected{% endif %}>Running / Jogging</option>
-              <option value="strength" {% if today_activity and today_activity.exercise_type == 'strength' %}selected{% endif %}>Strength Training</option>
-              <option value="cycling" {% if today_activity and today_activity.exercise_type == 'cycling' %}selected{% endif %}>Cycling / Spin</option>
-              <option value="yoga" {% if today_activity and today_activity.exercise_type == 'yoga' %}selected{% endif %}>Yoga / Mobility</option>
-              <option value="hiit" {% if today_activity and today_activity.exercise_type == 'hiit' %}selected{% endif %}>HIIT / Aerobics</option>
-              <option value="other" {% if today_activity and today_activity.exercise_type == 'other' %}selected{% endif %}>Other Activity</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="act-quality">Sleep Quality (1 to 5)</label>
-            <select name="sleep_quality" id="act-quality" class="form-select">
-              <option value="5" {% if today_activity and today_activity.sleep_quality == 5 %}selected{% endif %}>5 - Excellent Rest</option>
-              <option value="4" {% if today_activity and today_activity.sleep_quality == 4 %}selected{% endif %}>4 - Good Rest</option>
-              <option value="3" {% if not today_activity or today_activity.sleep_quality == 3 %}selected{% endif %}>3 - Moderate Rest</option>
-              <option value="2" {% if today_activity and today_activity.sleep_quality == 2 %}selected{% endif %}>2 - Restless</option>
-              <option value="1" {% if today_activity and today_activity.sleep_quality == 1 %}selected{% endif %}>1 - Very Poor</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="form-group">
-            <label class="form-label" for="act-calories">Estimated Calories Burned (Optional)</label>
-            <input type="number" step="1" name="calories_burned" id="act-calories" class="form-control" placeholder="e.g. 2100" value="{{ today_activity.calories_burned|int if (today_activity and today_activity.calories_burned) else '' }}">
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="act-mood">Energy / Mood</label>
-            <select name="mood" id="act-mood" class="form-select">
-              <option value="great" {% if today_activity and today_activity.mood == 'great' %}selected{% endif %}>Great & Energized</option>
-              <option value="good" {% if today_activity and today_activity.mood == 'good' or not today_activity %}selected{% endif %}>Good & Balanced</option>
-              <option value="neutral" {% if today_activity and today_activity.mood == 'neutral' %}selected{% endif %}>Neutral</option>
-              <option value="tired" {% if today_activity and today_activity.mood == 'tired' %}selected{% endif %}>Tired / Fatigued</option>
-              <option value="stressed" {% if today_activity and today_activity.mood == 'stressed' %}selected{% endif %}>Stressed / Tense</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label" for="act-notes">Notes / Observations (Optional)</label>
-          <input type="text" name="notes" id="act-notes" class="form-control" placeholder="e.g. Felt energized after morning walk" value="{{ today_activity.notes if (today_activity and today_activity.notes) else '' }}">
-        </div>
-
-        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" id="btn-save-activity">
-          {% if today_activity %}Update Today's Activity{% else %}Save Today's Activity{% endif %}
-        </button>
-      </form>
+      <div class="metric-value">{{ today_activity.steps|format_number if today_activity else '--' }}</div>
+      {% set target_s = profile.target_steps if profile else 8000 %}
+      <div class="metric-sub">Goal: {{ target_s|format_number }}</div>
     </div>
 
-    <!-- Today's Progress Status Side Cards -->
-    <div style="display: flex; flex-direction: column; gap: 1rem;">
-      <div class="card">
-        <h4 style="font-size: 1rem; margin-bottom: 0.75rem; color: var(--accent-cyan);">Today's Progress Status</h4>
-        {% if today_activity %}
-          <div style="margin-bottom: 0.85rem;">
-            <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
-              <span>Movement</span>
-              <strong>{{ today_activity.steps|format_number }} / {{ profile.target_steps|format_number if profile else '8,000' }}</strong>
-            </div>
-            <div class="progress-bar-container">
-              {% set target_s = profile.target_steps if profile else 8000 %}
-              <div class="progress-bar-fill bg-teal" style="width: {{ [((today_activity.steps / target_s) * 100)|int, 100]|min }}%;"></div>
-            </div>
-          </div>
+    <!-- Sleep -->
+    <div class="metric-card" id="act-sleep-box">
+      <div class="metric-header">
+        <span>Sleep</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-indigo)" stroke-width="2.5"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </div>
+      <div class="metric-value">{{ today_activity.sleep_hours|format_decimal(1) if (today_activity and today_activity.sleep_hours > 0) else '--' }} <span style="font-size: 0.9rem;">h</span></div>
+      <div class="metric-sub">Quality: {{ today_activity.sleep_quality or 3 }}/5</div>
+    </div>
 
-          <div style="margin-bottom: 0.85rem;">
-            <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
-              <span>Water</span>
-              <strong>{{ today_activity.water_liters|format_decimal(1) }} / {{ profile.target_water_liters|format_decimal(1) if profile else '2.5' }} L</strong>
-            </div>
-            <div class="progress-bar-container">
-              {% set target_w = profile.target_water_liters if profile else 2.5 %}
-              <div class="progress-bar-fill bg-cyan" style="width: {{ [((today_activity.water_liters / target_w) * 100)|int, 100]|min }}%;"></div>
-            </div>
-          </div>
+    <!-- Active Movement -->
+    <div class="metric-card" id="act-movement-box">
+      <div class="metric-header">
+        <span>Movement</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-amber)" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div class="metric-value">{{ today_activity.exercise_minutes if today_activity else '--' }} <span style="font-size: 0.9rem;">m</span></div>
+      <div class="metric-sub">{{ today_activity.exercise_type.title() if today_activity else 'Active' }}</div>
+    </div>
 
-          <div>
-            <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
-              <span>Sleep</span>
-              <strong>{{ today_activity.sleep_hours|format_decimal(1) }} / {{ profile.target_sleep_hours|format_decimal(1) if profile else '7.5' }} hrs</strong>
-            </div>
-            <div class="progress-bar-container">
-              {% set target_sl = profile.target_sleep_hours if profile else 7.5 %}
-              <div class="progress-bar-fill bg-indigo" style="width: {{ [((today_activity.sleep_hours / target_sl) * 100)|int, 100]|min }}%;"></div>
-            </div>
+    <!-- Hydration -->
+    <div class="metric-card" id="act-hydration-box">
+      <div class="metric-header">
+        <span>Hydration</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.5"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+      </div>
+      <div class="metric-value">{{ today_activity.water_liters|format_decimal(1) if (today_activity and today_activity.water_liters > 0) else '--' }} <span style="font-size: 0.9rem;">L</span></div>
+      {% set target_w = profile.target_water_liters if profile else 2.5 %}
+      <div class="metric-sub">Goal: {{ target_w|format_decimal(1) }} L</div>
+    </div>
+  </div>
+
+  <!-- 2. AUTOMATED HEALTH CONNECT STATUS CARD (PRIMARY) (Part 9) -->
+  <div class="card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.7) 100%);">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+      <div style="display: flex; align-items: center; gap: 1rem;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(16, 185, 129, 0.15); display: flex; align-items: center; justify-content: center; font-size: 1.4rem;">
+          📱
+        </div>
+        <div>
+          <div style="font-size: 0.95rem; font-weight: 700; color: #fff;">
+            {% if health_connection and health_connection.connected %}
+              Health data connected ✓
+            {% else %}
+              Let Vitalis track automatically
+            {% endif %}
           </div>
-        {% else %}
-          <p style="font-size: 0.88rem; color: var(--text-secondary);">
-            No activity recorded for today yet. Fill out the form to log what you did today.
-          </p>
-        {% endif %}
+          <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 2px;">
+            {% if health_connection and health_connection.connected %}
+              Synced via Android Health Connect &bull; Last sync {{ health_connection.last_sync_formatted or 'recently' }}
+            {% else %}
+              Connect Health Connect (or Google Fit) on your Android phone for effortless background syncing.
+            {% endif %}
+          </div>
+        </div>
       </div>
 
-      <div class="card" style="font-size: 0.85rem; color: var(--text-secondary);">
-        <strong style="color: #fff; display: block; margin-bottom: 0.4rem;">Activity Insights:</strong>
-        Our automated system verifies entry consistency and screens for unusual physiological patterns to maintain data quality for your personalized recommendations.
+      <div>
+        {% if health_connection and health_connection.connected %}
+          <a href="{{ url_for('profile.index') }}#connected-data" class="btn btn-secondary btn-sm" style="border-radius: 8px;">
+            Manage Access
+          </a>
+        {% else %}
+          <a href="{{ url_for('profile.index') }}#connected-data" class="btn btn-primary btn-sm" style="border-radius: 8px;">
+            Connect Health Data
+          </a>
+        {% endif %}
       </div>
     </div>
   </div>
 
-  <!-- Historical Records Table (Section 4) -->
+  <!-- 3. COLLAPSIBLE MANUAL ENTRY FORM (SECONDARY FALLBACK) (Part 9 & 23) -->
+  <div class="card" id="manual-entry-card" style="margin-bottom: 1.5rem; {% if not today_activity %}display: none;{% endif %} border: 1px dashed #334155;">
+    <div class="card-header" style="padding-bottom: 0.5rem;">
+      <span class="card-title" style="font-size: 1rem;">
+        {% if today_activity %}Update Entry Manually{% else %}Add Entry Manually{% endif %}
+      </span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="toggleManualEntry()" style="font-size: 0.75rem;">
+        Close
+      </button>
+    </div>
+
+    <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 1rem;">
+      Manual entry is available anytime for offline check-ins or manual corrections.
+    </p>
+
+    <form method="POST" action="{{ url_for('activity.index') }}" id="activity-log-form">
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="act-date">Date</label>
+          <input type="date" name="date" id="act-date" class="form-control" value="{{ today_activity.date.isoformat() if today_activity else today.isoformat() }}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="act-steps">Steps Walked</label>
+          <input type="number" name="steps" id="act-steps" class="form-control" placeholder="e.g. 8500" value="{{ today_activity.steps if today_activity else '' }}" min="0" max="100000" required>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="act-water">Water Intake (Liters)</label>
+          <input type="number" step="0.1" name="water_liters" id="act-water" class="form-control" placeholder="e.g. 2.4" value="{{ today_activity.water_liters if today_activity else '' }}" min="0.0" max="15.0" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="act-sleep">Sleep Duration (Hours)</label>
+          <input type="number" step="0.1" name="sleep_hours" id="act-sleep" class="form-control" placeholder="e.g. 7.5" value="{{ today_activity.sleep_hours if today_activity else '' }}" min="0.0" max="24.0" required>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="form-group">
+          <label class="form-label" for="act-exercise">Movement (Minutes)</label>
+          <input type="number" name="exercise_minutes" id="act-exercise" class="form-control" placeholder="e.g. 35" value="{{ today_activity.exercise_minutes if today_activity else '' }}" min="0" max="720" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="act-type">Movement Type</label>
+          <select name="exercise_type" id="act-type" class="form-select">
+            <option value="walking" {% if today_activity and today_activity.exercise_type == 'walking' %}selected{% endif %}>Walking / Strolling</option>
+            <option value="running" {% if today_activity and today_activity.exercise_type == 'running' %}selected{% endif %}>Running / Jogging</option>
+            <option value="strength" {% if today_activity and today_activity.exercise_type == 'strength' %}selected{% endif %}>Strength Training</option>
+            <option value="cycling" {% if today_activity and today_activity.exercise_type == 'cycling' %}selected{% endif %}>Cycling / Spin</option>
+            <option value="yoga" {% if today_activity and today_activity.exercise_type == 'yoga' %}selected{% endif %}>Yoga / Mobility</option>
+            <option value="hiit" {% if today_activity and today_activity.exercise_type == 'hiit' %}selected{% endif %}>HIIT / Aerobics</option>
+            <option value="other" {% if today_activity and today_activity.exercise_type == 'other' %}selected{% endif %}>Other Activity</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="act-quality">Rest Quality (1 to 5)</label>
+          <select name="sleep_quality" id="act-quality" class="form-select">
+            <option value="5" {% if today_activity and today_activity.sleep_quality == 5 %}selected{% endif %}>5 - Excellent Rest</option>
+            <option value="4" {% if today_activity and today_activity.sleep_quality == 4 %}selected{% endif %}>4 - Good Rest</option>
+            <option value="3" {% if not today_activity or today_activity.sleep_quality == 3 %}selected{% endif %}>3 - Moderate Rest</option>
+            <option value="2" {% if today_activity and today_activity.sleep_quality == 2 %}selected{% endif %}>2 - Restless</option>
+            <option value="1" {% if today_activity and today_activity.sleep_quality == 1 %}selected{% endif %}>1 - Very Poor</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="act-calories">Active Calories (Optional)</label>
+          <input type="number" step="1" name="calories_burned" id="act-calories" class="form-control" placeholder="e.g. 450" value="{{ today_activity.calories_burned|int if (today_activity and today_activity.calories_burned) else '' }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="act-mood">Energy / State</label>
+          <select name="mood" id="act-mood" class="form-select">
+            <option value="great" {% if today_activity and today_activity.mood == 'great' %}selected{% endif %}>Great & Energized</option>
+            <option value="good" {% if today_activity and today_activity.mood == 'good' or not today_activity %}selected{% endif %}>Good & Balanced</option>
+            <option value="neutral" {% if today_activity and today_activity.mood == 'neutral' %}selected{% endif %}>Neutral</option>
+            <option value="tired" {% if today_activity and today_activity.mood == 'tired' %}selected{% endif %}>Tired / Fatigued</option>
+            <option value="stressed" {% if today_activity and today_activity.mood == 'stressed' %}selected{% endif %}>Stressed / Tense</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="act-notes">Notes (Optional)</label>
+        <input type="text" name="notes" id="act-notes" class="form-control" placeholder="e.g. Afternoon park walk" value="{{ today_activity.notes if (today_activity and today_activity.notes) else '' }}">
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;" id="btn-save-activity">
+        Save Entry
+      </button>
+    </form>
+  </div>
+
+  <!-- 4. RECENT DAYS (COMPACT VISUALIZATION) (Part 23) -->
   <div class="card" id="activity-history-card">
     <div class="card-header">
-      <span class="card-title">Activity History</span>
-      <span style="font-size: 0.85rem; color: var(--text-muted);">
+      <span class="card-title">Recent Days</span>
+      <span style="font-size: 0.82rem; color: var(--text-muted);">
         {% if history %}{{ history|length }} day{% if history|length != 1 %}s{% endif %} recorded{% else %}No entries{% endif %}
       </span>
     </div>
 
-    <div class="table-responsive">
-      <table class="table" id="activity-table">
-        <thead>
-          <tr>
-            <th>Date</th>
-            <th>Steps</th>
-            <th>Water</th>
-            <th>Sleep</th>
-            <th>Exercise</th>
-            <th>Mood</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for act in history %}
-          <tr>
-            <td><strong>{{ act.date.strftime('%b %d') }}</strong></td>
-            <td>{{ act.steps|format_number }}</td>
-            <td>{{ act.water_liters|format_decimal(1) }} L</td>
-            <td>{{ act.sleep_hours|format_decimal(1) }} h</td>
-            <td>{{ act.exercise_minutes }} min</td>
-            <td>
-              <span class="badge {% if act.mood in ['great', 'good'] %}badge-healthy{% elif act.mood == 'neutral' %}badge-info{% else %}badge-warning{% endif %}">
+    {% if history %}
+      <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+        {% for act in history %}
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: rgba(15, 23, 42, 0.4); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 10px; flex-wrap: wrap; gap: 0.75rem;">
+            
+            <!-- Date & Source -->
+            <div style="min-width: 120px;">
+              <strong style="color: #fff; font-size: 0.92rem;">{{ act.date.strftime('%a, %b %d') }}</strong>
+              <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">
+                {% if act.data_source == 'HEALTH_CONNECT' %}
+                  📱 Synced
+                {% else %}
+                  ✍️ Manual
+                {% endif %}
+                {% if act.is_anomaly %}
+                  &bull; <span style="color: #F59E0B;">Unusual</span>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Steps -->
+            <div style="text-align: center; min-width: 80px;">
+              <div style="font-size: 0.95rem; font-weight: 700; color: #fff;">{{ act.steps|format_number }}</div>
+              <div style="font-size: 0.7rem; color: var(--text-muted);">steps</div>
+            </div>
+
+            <!-- Sleep -->
+            <div style="text-align: center; min-width: 70px;">
+              <div style="font-size: 0.95rem; font-weight: 700; color: #fff;">{{ act.sleep_hours|format_decimal(1) }}h</div>
+              <div style="font-size: 0.7rem; color: var(--text-muted);">sleep</div>
+            </div>
+
+            <!-- Movement -->
+            <div style="text-align: center; min-width: 70px;">
+              <div style="font-size: 0.95rem; font-weight: 700; color: #fff;">{{ act.exercise_minutes }}m</div>
+              <div style="font-size: 0.7rem; color: var(--text-muted);">movement</div>
+            </div>
+
+            <!-- Hydration -->
+            <div style="text-align: center; min-width: 70px;">
+              <div style="font-size: 0.95rem; font-weight: 700; color: #fff;">{{ act.water_liters|format_decimal(1) }}L</div>
+              <div style="font-size: 0.7rem; color: var(--text-muted);">water</div>
+            </div>
+
+            <!-- Mood chip -->
+            <div>
+              <span class="badge {% if act.mood in ['great', 'good'] %}badge-healthy{% elif act.mood == 'neutral' %}badge-info{% else %}badge-warning{% endif %}" style="font-size: 0.72rem;">
                 {{ act.mood.title() }}
               </span>
-            </td>
-          </tr>
-          {% else %}
-          <tr>
-            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 3rem 1rem;">
-              <div style="font-size: 1.1rem; color: #fff; font-weight: 600; margin-bottom: 0.35rem;">No activity recorded yet.</div>
-              <div style="font-size: 0.9rem; color: var(--text-secondary);">Log your first day to start building your wellness history.</div>
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+            </div>
+
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 2.5rem 1rem; color: var(--text-muted);">
+        <div style="font-size: 1rem; color: #fff; font-weight: 600; margin-bottom: 0.25rem;">No activity recorded yet</div>
+        <div style="font-size: 0.85rem; color: var(--text-secondary);">Connect your health data or add today's entry manually above.</div>
+      </div>
+    {% endif %}
+
   </div>
+
+  <!-- 4. DEVELOPMENT ONLY: Health Connect & ML Pipeline Diagnostic Panel -->
+  {% if diagnostics %}
+  <div class="card" style="margin-top: 2rem; border: 2px dashed #F59E0B; background: rgba(245, 158, 11, 0.05); padding: 1.5rem;" id="dev-diagnostics-panel">
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <span style="font-size: 1.25rem;">🛠️</span>
+        <strong style="color: #FBBF24; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em;">
+          DEVELOPMENT ONLY: Health Connect &amp; ML Pipeline Verification
+        </strong>
+      </div>
+      <a href="/dev/diagnostics" class="btn btn-secondary btn-sm" style="font-size: 0.78rem;">
+        Open Full Diagnostics &rarr;
+      </a>
+    </div>
+
+    <!-- Latest Sync Telemetry (Section 1 Diagnostic) -->
+    {% if diagnostics.latest_sync_telemetry %}
+    <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 8px; padding: 1rem; margin-bottom: 1rem;">
+      <div style="font-size: 0.82rem; font-weight: 700; color: #FBBF24; text-transform: uppercase; margin-bottom: 0.5rem;">
+        📡 Latest Health Connect Sync Telemetry (Dev Inspection)
+      </div>
+      <div class="grid-3" style="font-size: 0.82rem; gap: 0.75rem;">
+        <div><strong style="color: var(--text-muted);">Latest Sync:</strong> <span style="color: #fff; font-family: monospace;">{{ diagnostics.latest_sync_telemetry.last_sync_timestamp or 'N/A' }}</span></div>
+        <div><strong style="color: var(--text-muted);">Steps Records Received:</strong> <span style="color: var(--accent-cyan); font-weight: 700; font-family: monospace;">{{ diagnostics.latest_sync_telemetry.today_step_records_count }}</span></div>
+        <div><strong style="color: var(--text-muted);">Total Steps Sent:</strong> <span style="color: var(--accent-teal); font-weight: 700; font-family: monospace;">{{ diagnostics.latest_sync_telemetry.today_total_steps_received }}</span></div>
+        <div><strong style="color: var(--text-muted);">Source Package(s):</strong> <span style="color: #fff; font-family: monospace;">{{ diagnostics.latest_sync_telemetry.today_source_packages|join(', ') or 'None' }}</span></div>
+        <div><strong style="color: var(--text-muted);">Earliest Timestamp:</strong> <span style="color: #fff; font-family: monospace;">{{ diagnostics.latest_sync_telemetry.today_earliest_timestamp or 'None' }}</span></div>
+        <div><strong style="color: var(--text-muted);">Latest Timestamp:</strong> <span style="color: #fff; font-family: monospace;">{{ diagnostics.latest_sync_telemetry.today_latest_timestamp or 'None' }}</span></div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="grid-4" style="margin-bottom: 1rem;">
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 0.75rem 1rem; border-radius: 8px;">
+        <div style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase;">Last Sync Timestamp</div>
+        <div style="font-size: 0.95rem; font-weight: 700; color: #fff; margin-top: 0.2rem;">{{ diagnostics.last_health_connect_sync_at or 'Never' }}</div>
+      </div>
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 0.75rem 1rem; border-radius: 8px;">
+        <div style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase;">Health Connect Records</div>
+        <div style="font-size: 0.95rem; font-weight: 700; color: #fff; margin-top: 0.2rem;">{{ diagnostics.health_connect_records_count|format_number }}</div>
+      </div>
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 0.75rem 1rem; border-radius: 8px;">
+        <div style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase;">Active Model</div>
+        <div style="font-size: 0.95rem; font-weight: 700; color: #fff; margin-top: 0.2rem;">{{ diagnostics.active_model_name }}</div>
+      </div>
+      <div style="background: rgba(15, 23, 42, 0.6); padding: 0.75rem 1rem; border-radius: 8px;">
+        <div style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase;">Predicted Category</div>
+        <div style="font-size: 0.95rem; font-weight: 700; color: var(--accent-amber); margin-top: 0.2rem;">{{ diagnostics.predicted_recommendation_category }}</div>
+      </div>
+    </div>
+
+    <details style="margin-top: 0.5rem;">
+      <summary style="cursor: pointer; color: var(--accent-teal); font-size: 0.85rem; font-weight: 600;">
+        Inspect 18-Feature Vector Sent to {{ diagnostics.active_model_name }}
+      </summary>
+      <div style="margin-top: 0.75rem; background: rgba(15, 23, 42, 0.85); border-radius: 8px; padding: 1rem; overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 0.82rem; font-family: monospace;">
+          <thead>
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: var(--text-muted); text-align: left;">
+              <th style="padding: 0.4rem;">Feature</th>
+              <th style="padding: 0.4rem;">Value</th>
+              <th style="padding: 0.4rem;">Feature</th>
+              <th style="padding: 0.4rem;">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">avg_daily_steps:</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--accent-cyan); font-weight: 700;">{{ diagnostics.exact_18_feature_vector.avg_daily_steps }}</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">bmi:</td>
+              <td style="padding: 0.3rem 0.4rem; color: #fff;">{{ diagnostics.exact_18_feature_vector.bmi }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">avg_exercise_minutes:</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--accent-cyan); font-weight: 700;">{{ diagnostics.exact_18_feature_vector.avg_exercise_minutes }}</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">bmr:</td>
+              <td style="padding: 0.3rem 0.4rem; color: #fff;">{{ diagnostics.exact_18_feature_vector.bmr }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">avg_sleep_duration:</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--accent-cyan); font-weight: 700;">{{ diagnostics.exact_18_feature_vector.avg_sleep_duration }}</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">consistency_score:</td>
+              <td style="padding: 0.3rem 0.4rem; color: #fff;">{{ diagnostics.exact_18_feature_vector.consistency_score }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">avg_water_intake:</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--accent-cyan); font-weight: 700;">{{ diagnostics.exact_18_feature_vector.avg_water_intake }}</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">recent_wellness_score:</td>
+              <td style="padding: 0.3rem 0.4rem; color: #fff;">{{ diagnostics.exact_18_feature_vector.recent_wellness_score }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">step_trend_slope:</td>
+              <td style="padding: 0.3rem 0.4rem; color: #fff;">{{ diagnostics.exact_18_feature_vector.step_trend_slope }}</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">sleep_consistency:</td>
+              <td style="padding: 0.3rem 0.4rem; color: #fff;">{{ diagnostics.exact_18_feature_vector.sleep_consistency }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">hydration_ratio:</td>
+              <td style="padding: 0.3rem 0.4rem; color: #fff;">{{ diagnostics.exact_18_feature_vector.hydration_ratio }}</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">activity_level:</td>
+              <td style="padding: 0.3rem 0.4rem; color: #fff;">{{ diagnostics.exact_18_feature_vector.activity_level }}</td>
+            </tr>
+            <tr>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">health_goal:</td>
+              <td style="padding: 0.3rem 0.4rem; color: #fff;">{{ diagnostics.exact_18_feature_vector.health_goal }}</td>
+              <td style="padding: 0.3rem 0.4rem; color: var(--text-muted);">dietary_preference:</td>
+              <td style="padding: 0.3rem 0.4rem; color: #fff;">{{ diagnostics.exact_18_feature_vector.dietary_preference }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.5rem;">
+          Data source: <span style="color: var(--accent-healthy);">{{ diagnostics.data_source_for_features }}</span> | Model confidence: {{ (diagnostics.model_confidence * 100)|round(1) }}% | Fallback: {{ diagnostics.is_fallback }}
+        </div>
+      </div>
+    </details>
+  </div>
+  {% endif %}
+
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function toggleManualEntry() {
+  const card = document.getElementById('manual-entry-card');
+  if (!card) return;
+  if (card.style.display === 'none' || card.style.display === '') {
+    card.style.display = 'block';
+    card.scrollIntoView({ behavior: 'smooth' });
+  } else {
+    card.style.display = 'none';
+  }
+}
+</script>
 {% endblock %}

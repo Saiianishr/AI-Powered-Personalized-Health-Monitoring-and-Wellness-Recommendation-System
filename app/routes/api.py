@@ -28,15 +28,32 @@ from app.validation.schemas import (
 from app.validation.validators import format_pydantic_errors
 from pydantic import ValidationError
 
+import json
+from datetime import date, datetime
+from functools import wraps
+from flask import Blueprint, request, jsonify, g, session, current_app
+
 api_bp = Blueprint("api", __name__, url_prefix="/api")
 
 
 def api_auth_required(f):
+    @wraps(f)
     def wrapper(*args, **kwargs):
-        if "user_id" not in session:
+        user_id = session.get("user_id")
+        if not user_id:
+            auth_header = request.headers.get("Authorization", "")
+            if auth_header.startswith("Bearer "):
+                token = auth_header.split(" ", 1)[1].strip()
+                from app.services.health_sync_service import HealthSyncService
+                verified_uid = HealthSyncService.verify_sync_token(token)
+                if verified_uid:
+                    user_id = verified_uid
+                    session["user_id"] = user_id
+
+        if not user_id:
             return jsonify({"error": "Unauthorized", "message": "Authentication required"}), 401
+        g.current_user_id = user_id
         return f(*args, **kwargs)
-    wrapper.__name__ = f.__name__
     return wrapper
 
 
@@ -73,6 +90,130 @@ def health_check():
         "fallback": fallback_active,
         "timestamp": datetime.utcnow().isoformat(),
     }), (200 if overall == "healthy" else 200)
+
+
+@api_bp.route("/health/token", methods=["GET", "POST"])
+@api_auth_required
+def api_health_sync_token():
+    """Generate or retrieve a cryptographically signed sync token for the Android bridge."""
+    from app.services.health_sync_service import HealthSyncService
+    user_id = session["user_id"]
+    token = HealthSyncService.generate_sync_token(user_id=user_id)
+    return jsonify({
+        "status": "success",
+        "sync_token": token,
+        "token_type": "Bearer",
+        "expires_in_days": 90,
+    })
+
+
+@api_bp.route("/health/status", methods=["GET"])
+@api_auth_required
+def api_health_status():
+    """Retrieve connection and sync status for Android Health Connect bridge."""
+    from app.services.health_sync_service import HealthSyncService
+    user_id = session["user_id"]
+    status_info = HealthSyncService.get_connection_status(user_id=user_id)
+    return jsonify(status_info)
+
+
+@api_bp.route("/health/sync", methods=["POST"])
+@api_auth_required
+def api_health_sync():
+    """
+    Ingest, normalize, and validate synchronized health records from the Android Bridge.
+    Executes schema verification, physiological limits, deduplication, and aggregation.
+    """
+    from app.services.health_sync_service import HealthSyncService
+    user_id = session["user_id"]
+    data = request.get_json(silent=True)
+    if not data or not isinstance(data, dict):
+        return jsonify({"error": "BadRequest", "message": "Invalid JSON payload"}), 400
+
+    source_type = data.get("source_type", "HEALTH_CONNECT")
+    source_app = data.get("source_app")
+
+    records_data = data.get("records") or []
+    step_records = [r for r in records_data if isinstance(r, dict) and str(r.get("data_type", "")).lower() == "steps"]
+    total_steps_in_payload = sum(float(r.get("value", 0)) for r in step_records)
+    source_apps = list({r.get("source_app") for r in records_data if isinstance(r, dict) and r.get("source_app")})
+    current_app.logger.info(
+        f"[HealthSync POST] user_id={user_id}, total_records={len(records_data)}, "
+        f"step_records={len(step_records)}, total_steps={total_steps_in_payload}, "
+        f"sources={source_apps}, device={data.get('device_info')}"
+    )
+
+    try:
+        result = HealthSyncService.ingest_sync_batch(
+            user_id=user_id,
+            payload=data,
+            source_type=source_type,
+            source_app=source_app,
+        )
+        return jsonify(result), 200
+    except ValueError as ve:
+        return jsonify({"error": "ValidationError", "message": str(ve)}), 422
+    except Exception as e:
+        current_app.logger.error(f"Health sync ingestion failed: {e}")
+        return jsonify({"error": "SyncError", "message": "Couldn't sync right now. Please try again."}), 500
+
+
+@api_bp.route("/health/disconnect", methods=["POST"])
+@api_auth_required
+def api_health_disconnect():
+    """Disconnect health data source and disable automated synchronization."""
+    from app.models.health_source import HealthDataSource
+    from app.models.audit_log import AuditLog
+    user_id = session["user_id"]
+    source = HealthDataSource.query.filter_by(user_id=user_id, source_type="HEALTH_CONNECT").first()
+    if source:
+        source.status = "NOT_CONNECTED"
+        db.session.add(AuditLog(
+            user_id=user_id,
+            action="HEALTH_DATA_DISCONNECTED",
+            details_json=json.dumps({"source_type": "HEALTH_CONNECT"}),
+        ))
+        db.session.commit()
+
+    return jsonify({"message": "Health data disconnected successfully", "status": "NOT_CONNECTED"}), 200
+
+
+@api_bp.route("/health/pause", methods=["POST"])
+@api_auth_required
+def api_health_pause():
+    """Pause or resume automated health synchronization."""
+    from app.models.health_source import HealthDataSource
+    user_id = session["user_id"]
+    source = HealthDataSource.query.filter_by(user_id=user_id, source_type="HEALTH_CONNECT").first()
+    if not source:
+        return jsonify({"error": "NotFound", "message": "No connected health source found"}), 404
+
+    new_status = "CONNECTED" if source.status == "PAUSED" else "PAUSED"
+    source.status = new_status
+    db.session.commit()
+
+    return jsonify({"message": f"Sync status updated to {new_status}", "status": new_status}), 200
+
+
+@api_bp.route("/dev/diagnostics", methods=["GET"])
+@api_bp.route("/health/diagnostic", methods=["GET"])
+@api_auth_required
+def api_health_diagnostic():
+    """
+    DEVELOPMENT ONLY: Diagnostic telemetry inspection for Health Connect & ML pipeline.
+    Displays:
+    - Last Health Connect sync timestamp & total records count
+    - Today's synced steps, 7-day average steps, sleep, hydration, exercise averages
+    - User BMI, BMR, consistency score, goal/activity encoding
+    - Exact 18-feature vector sent to the production model
+    - Active production model name (HistGradientBoostingClassifier)
+    - Predicted recommendation category and confidence
+    - Fallback status and data source provenance
+    """
+    from app.services.health_sync_service import HealthSyncService
+    user_id = session.get("user_id") or getattr(g, "current_user_id", None)
+    diagnostics = HealthSyncService.get_development_diagnostics(user_id=user_id)
+    return jsonify(diagnostics), 200
 
 
 @api_bp.route("/auth/register", methods=["POST"])
@@ -124,7 +265,14 @@ def api_login():
         return jsonify({"error": "Unauthorized", "message": "Invalid credentials"}), 401
 
     session["user_id"] = user.id
-    return jsonify({"message": "Login successful", "user": user.to_dict()}), 200
+    from app.services.health_sync_service import HealthSyncService
+    sync_token = HealthSyncService.generate_sync_token(user_id=user.id)
+    return jsonify({
+        "message": "Login successful",
+        "user": user.to_dict(),
+        "sync_token": sync_token,
+        "token_type": "Bearer",
+    }), 200
 
 
 @api_bp.route("/auth/logout", methods=["POST"])
@@ -153,9 +301,21 @@ def api_dashboard():
     activity = DailyActivity.query.filter_by(user_id=user_id, date=today).first()
     tasks = DailyTask.query.filter_by(user_id=user_id, date=today).all()
 
+    from app.services.drift_service import RoutineDriftService
+    from app.services.health_sync_service import HealthSyncService
+
+    wellness_summary = ScoringService.get_wellness_summary(score)
+    todays_focus = RecommendationService.get_focus_item(rec, user_id=user_id)
+    drift = RoutineDriftService.detect_routine_drift(user_id=user_id, target_date=today)
+    conn_status = HealthSyncService.get_connection_status(user_id=user_id)
+
     return jsonify({
         "today": today.isoformat(),
         "wellness_score": score.to_dict() if score else None,
+        "wellness_summary": wellness_summary,
+        "todays_focus": todays_focus,
+        "routine_drift": drift,
+        "health_connection": conn_status,
         "recommendation": rec.to_dict() if rec else None,
         "today_activity": activity.to_dict() if activity else None,
         "tasks": [t.to_dict() for t in tasks],

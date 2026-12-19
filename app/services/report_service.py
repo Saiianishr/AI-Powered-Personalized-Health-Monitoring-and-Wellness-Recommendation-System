@@ -211,3 +211,67 @@ class ReportService:
 
         db.session.commit()
         return report
+
+    @classmethod
+    def get_what_changed_summary(cls, user_id: int, week_end_date: Optional[date] = None) -> Dict[str, Any]:
+        """
+        Generate a concise, Gen-Z friendly 'What Changed?' summary (Part 17 & 26).
+        Avoids walls of text, emphasizing quick glanceable indicators.
+        """
+        from app.services.drift_service import RoutineDriftService
+        if week_end_date is None:
+            week_end_date = date.today()
+
+        drift = RoutineDriftService.detect_routine_drift(user_id=user_id, target_date=week_end_date)
+        
+        week_start_date = week_end_date - timedelta(days=6)
+        cur_activities = DailyActivity.query.filter(
+            DailyActivity.user_id == user_id,
+            DailyActivity.date >= week_start_date,
+            DailyActivity.date <= week_end_date,
+        ).order_by(DailyActivity.date.asc()).all()
+
+        if not cur_activities:
+            return {
+                "has_data": False,
+                "main_improvement": "Starting your baseline",
+                "main_change": "No activity logged this week yet.",
+                "needs_attention": "Log or sync your daily health habits.",
+                "consistency": "0/7 days logged",
+                "dimensions": [],
+            }
+
+        logged_days = len(cur_activities)
+        consistency_str = f"{logged_days}/7 days logged"
+
+        dims = []
+        improvements = []
+        needs_attention = []
+
+        for dim in drift.get("dimensions", []):
+            color = "good" if dim["status"] in ["consistent", "higher"] else "attention"
+            if dim["name"] == "Consistency":
+                continue
+            dims.append({
+                "name": dim["name"],
+                "status": "Improved" if dim["status"] == "higher" else ("Needs attention" if dim["status"] == "lower" else "Similar"),
+                "indicator": dim.get("indicator", "→"),
+                "color": color,
+                "detail": dim["message"],
+            })
+            if dim["status"] == "higher":
+                improvements.append(f"{dim['name']} increased")
+            elif dim["status"] == "lower":
+                needs_attention.append(f"{dim['name']} was lower than usual")
+
+        main_imp = improvements[0] if improvements else ("Consistent routine" if logged_days >= 4 else "Building daily rhythm")
+        main_att = needs_attention[0] if needs_attention else "Keep up your balanced routine"
+
+        return {
+            "has_data": True,
+            "main_improvement": main_imp,
+            "main_change": drift.get("main_change", "Your habits tracked steadily with your personal baseline."),
+            "needs_attention": main_att,
+            "consistency": consistency_str,
+            "dimensions": dims,
+        }

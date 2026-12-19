@@ -24,6 +24,12 @@ class DailyActivity(db.Model):
     is_anomaly = db.Column(db.Boolean, default=False)
     anomaly_reason = db.Column(db.String(255), nullable=True)
     
+    # Source Tracking & Data Trust
+    data_source = db.Column(db.String(50), nullable=False, default="MANUAL")  # 'MANUAL', 'HEALTH_CONNECT', 'OTHER'
+    source_name = db.Column(db.String(100), nullable=False, default="Manual Entry")
+    confidence_score = db.Column(db.Float, default=1.0)
+    last_synced_at = db.Column(db.DateTime, nullable=True)
+
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -48,5 +54,9 @@ class DailyActivity(db.Model):
             "notes": self.notes,
             "is_anomaly": self.is_anomaly,
             "anomaly_reason": self.anomaly_reason,
+            "data_source": self.data_source,
+            "source_name": self.source_name,
+            "confidence_score": round(self.confidence_score, 2) if self.confidence_score is not None else 1.0,
+            "last_synced_at": self.last_synced_at.isoformat() if self.last_synced_at else None,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }

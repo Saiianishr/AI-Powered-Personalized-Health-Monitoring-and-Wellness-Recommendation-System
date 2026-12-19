@@ -310,7 +310,7 @@ def test_progress_trends_empty_state_and_with_data(client, app):
         sess["user_id"] = uid
 
     # With 0 activities, show clean empty state message
-    res_empty = client.get("/progress?days=7")
+    res_empty = client.get("/progress?days=7", follow_redirects=True)
     assert res_empty.status_code == 200
     assert b"Your progress will appear here after you log activity." in res_empty.data
 
@@ -324,7 +324,7 @@ def test_weekly_report_logged_days_indicator(authenticated_client, test_user, ap
         ActivityService.log_daily_activity(user_id=test_user.id, entry_date=date.today(), steps=7000, water_liters=2.2, sleep_hours=7.2, exercise_minutes=30)
         ReportService.generate_weekly_report(user_id=test_user.id, week_end_date=date.today())
 
-    res = authenticated_client.get("/weekly-report")
+    res = authenticated_client.get("/weekly-report", follow_redirects=True)
     assert res.status_code == 200
     assert b"Your report is based on 2 logged days." in res.data
 
@@ -419,10 +419,10 @@ def test_jinja_number_formatting_filters(app):
 # 18. Model Naming / Absence of Generic "Model A/B/C/D" in UI
 # ---------------------------------------------------------------------------
 def test_no_model_abcd_in_user_facing_templates(authenticated_client):
-    endpoints = ["/dashboard", "/recommendations", "/progress", "/weekly-report", "/how-it-works"]
+    endpoints = ["/dashboard", "/plan", "/insights", "/recommendations", "/progress", "/weekly-report", "/how-it-works"]
     pattern = re.compile(r"\bModel [ABCD]\b")
     for ep in endpoints:
-        res = authenticated_client.get(ep)
+        res = authenticated_client.get(ep, follow_redirects=True)
         assert res.status_code == 200
         content = res.data.decode("utf-8")
         match = pattern.search(content)

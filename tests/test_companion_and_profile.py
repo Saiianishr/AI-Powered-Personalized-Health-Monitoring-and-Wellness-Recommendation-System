@@ -76,21 +76,19 @@ def test_user_badge_links_to_profile(client, test_user):
 
 
 def test_separate_profile_and_assistant_removed_from_nav_menu(client, test_user):
-    """Verify that separate 'Profile' and standalone 'AI Assistant' links are removed from main nav menu."""
+    """Verify that separate 'Profile' link is in nav-actions user badge, and consolidated tabs are present."""
     res = login_user(client)
     html = res.data.decode("utf-8")
 
-    # nav-menu must NOT contain id="nav-profile" or id="nav-assistant"
+    # nav-menu must NOT contain id="nav-profile" (it is in user-badge)
     assert 'id="nav-profile"' not in html
-    assert 'id="nav-assistant"' not in html
 
-    # Desired hierarchy checks:
+    # Consolidated hierarchy checks:
     assert 'id="nav-dashboard"' in html
     assert 'id="nav-activity"' in html
-    assert 'id="nav-recommendations"' in html
-    assert 'id="nav-progress"' in html
-    assert 'id="nav-weekly-report"' in html
-    assert 'id="nav-how-it-works"' in html
+    assert 'id="nav-plan"' in html
+    assert 'id="nav-insights"' in html
+    assert 'id="nav-assistant"' not in html
 
 
 def test_assistant_route_redirects_to_companion_button(client, test_user):

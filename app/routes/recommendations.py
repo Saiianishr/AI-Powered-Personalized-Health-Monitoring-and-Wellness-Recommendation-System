@@ -16,19 +16,7 @@ recommendations_bp = Blueprint("recommendations", __name__)
 @recommendations_bp.route("/recommendations")
 @login_required
 def index():
-    user = g.user
-    today = date.today()
-
-    rec = RecommendationService.generate_daily_recommendation(user_id=user.id, target_date=today)
-    tasks = DailyTask.query.filter_by(user_id=user.id, date=today).order_by(DailyTask.id.asc()).all()
-
-    return render_template(
-        "recommendations.html",
-        user=user,
-        today=today,
-        recommendation=rec,
-        tasks=tasks,
-    )
+    return redirect(url_for("plan.index"))
 
 
 @recommendations_bp.route("/recommendations/refresh", methods=["POST"])

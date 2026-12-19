@@ -4,7 +4,7 @@ Renders historical telemetry trends, Chart.js visualizations, and multi-week pro
 """
 
 from datetime import date, timedelta
-from flask import Blueprint, render_template, g, request
+from flask import Blueprint, render_template, g, request, redirect, url_for
 from app.routes.auth import login_required
 from app.models.activity import DailyActivity
 from app.models.wellness_score import WellnessScore
@@ -15,6 +15,7 @@ progress_bp = Blueprint("progress", __name__)
 @progress_bp.route("/progress")
 @login_required
 def index():
+    return redirect(url_for("insights.index", **request.args))
     user = g.user
     days = int(request.args.get("days", 14))
     if days not in [7, 14, 30]:
@@ -74,6 +75,12 @@ def index():
 
     has_data = len(activities) > 0
 
+    from app.services.report_service import ReportService
+    from app.services.drift_service import RoutineDriftService
+
+    what_changed = ReportService.get_what_changed_summary(user_id=user.id, week_end_date=date.today())
+    baseline = RoutineDriftService.calculate_personal_baseline(user_id=user.id)
+
     return render_template(
         "progress.html",
         user=user,
@@ -82,4 +89,6 @@ def index():
         profile=user.profile,
         has_data=has_data,
         logged_days_count=len(activities),
+        what_changed=what_changed,
+        baseline=baseline,
     )

@@ -92,6 +92,17 @@ def index():
         if validated.target_steps is not None:
             profile.target_steps = validated.target_steps
 
+        # Update food and lifestyle preferences
+        if request.form.get("cuisine_preferences") is not None:
+            profile.cuisine_preferences = request.form.get("cuisine_preferences", "all").strip().lower()
+        if request.form.get("disliked_foods") is not None:
+            profile.disliked_foods = request.form.get("disliked_foods", "").strip().lower()
+        if request.form.get("cooking_preference") is not None:
+            profile.cooking_preference = request.form.get("cooking_preference", "quick").strip().lower()
+        if request.form.get("recipe_language") is not None:
+            profile.recipe_language = request.form.get("recipe_language", "en").strip().lower()
+        profile.egg_preference = bool(request.form.get("egg_preference"))
+
         # Recalculate deterministic biometrics
         profile.calculate_metrics()
         db.session.commit()
@@ -107,4 +118,38 @@ def index():
         flash("Your health profile and calculated metrics have been successfully updated.", "success")
         return redirect(url_for("profile.index"))
 
-    return render_template("profile.html", user=user, profile=profile)
+    from app.services.health_sync_service import HealthSyncService
+    from app.models.activity import DailyActivity
+    from datetime import date
+    health_connection = HealthSyncService.get_connection_status(user_id=user.id)
+    sync_token = HealthSyncService.generate_sync_token(user_id=user.id)
+    today_activity = DailyActivity.query.filter_by(user_id=user.id, date=date.today()).first()
+
+    return render_template(
+        "profile.html",
+        user=user,
+        profile=profile,
+        health_connection=health_connection,
+        sync_token=sync_token,
+        today_activity=today_activity,
+    )
+
+
+@profile_bp.route("/profile/disconnect-health", methods=["POST"])
+@login_required
+def disconnect_health():
+    user = g.user
+    from app.models.health_source import HealthDataSource
+    from app.models.audit_log import AuditLog
+    import json
+    source = HealthDataSource.query.filter_by(user_id=user.id, source_type="HEALTH_CONNECT").first()
+    if source:
+        source.status = "NOT_CONNECTED"
+        db.session.add(AuditLog(
+            user_id=user.id,
+            action="HEALTH_DATA_DISCONNECTED",
+            details_json=json.dumps({"source_type": "HEALTH_CONNECT"}),
+        ))
+        db.session.commit()
+        flash("Health data synchronization disconnected.", "info")
+    return redirect(url_for("profile.index"))

@@ -50,6 +50,95 @@
     </div>
   </div>
 
+  <!-- CONNECTED DATA (Part 28) -->
+  <div class="card" id="connected-data" style="margin-bottom: 2rem;">
+    <div class="card-header">
+      <span class="card-title">Connected Health Data</span>
+      {% if health_connection and health_connection.connected %}
+        <span class="badge badge-healthy">Connected ✓</span>
+      {% else %}
+        <span class="badge badge-info">Manual Mode</span>
+      {% endif %}
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <div style="font-size: 1rem; font-weight: 700; color: #fff;">
+          {% if health_connection and health_connection.connected %}
+            Android Health Connect &bull; Active
+          {% else %}
+            No Health Platform Connected
+          {% endif %}
+        </div>
+        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">
+          {% if health_connection and health_connection.connected %}
+            Last synced: <strong>{{ health_connection.last_sync_formatted or 'Just now' }}</strong> (Google Fit / Health Connect)
+          {% else %}
+            Connect your Android phone via the Vitalis Health Bridge to automatically sync steps, sleep, and workouts.
+          {% endif %}
+        </div>
+        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.35rem;">
+          Manual data entry: <strong>Available anytime as fallback</strong>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;">
+        <a href="vitalis://health/connect?token={{ sync_token }}&server={{ request.host_url }}&callback={{ request.url }}" class="btn btn-primary btn-sm" style="background: linear-gradient(135deg, #10B981, #06B6D4); border: none; font-weight: 700;">
+          Sync Health Data
+        </a>
+        {% if health_connection and health_connection.connected %}
+          <form method="POST" action="{{ url_for('profile.disconnect_health') }}" style="display: inline;">
+            <button type="submit" class="btn btn-secondary btn-sm" style="color: #EF4444; border-color: rgba(239, 68, 68, 0.4);">
+              Disconnect
+            </button>
+          </form>
+        {% endif %}
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleTokenModal()">
+          Bridge Token
+        </button>
+      </div>
+    </div>
+
+    {% if today_activity %}
+    <!-- Synced Biometrics Summary Grid -->
+    <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+      <div style="font-size: 0.8rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem;">
+        Today's Synced Health Metrics
+      </div>
+      <div class="grid-4" style="text-align: center;">
+        <div style="background: rgba(15, 23, 42, 0.6); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid rgba(255,255,255,0.05);">
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Steps</div>
+          <div style="font-size: 1.2rem; font-weight: 800; color: #fff;">{{ today_activity.steps or 0 }}</div>
+        </div>
+        <div style="background: rgba(15, 23, 42, 0.6); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid rgba(255,255,255,0.05);">
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Sleep</div>
+          <div style="font-size: 1.2rem; font-weight: 800; color: #fff;">{{ today_activity.sleep_hours or 0 }} <span style="font-size: 0.8rem;">hrs</span></div>
+        </div>
+        <div style="background: rgba(15, 23, 42, 0.6); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid rgba(255,255,255,0.05);">
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Exercise</div>
+          <div style="font-size: 1.2rem; font-weight: 800; color: #fff;">{{ today_activity.exercise_minutes or 0 }} <span style="font-size: 0.8rem;">mins</span></div>
+        </div>
+        <div style="background: rgba(15, 23, 42, 0.6); padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid rgba(255,255,255,0.05);">
+          <div style="font-size: 0.75rem; color: var(--text-muted);">Calories</div>
+          <div style="font-size: 1.2rem; font-weight: 800; color: #fff;">{{ today_activity.calories_burned or 0 }} <span style="font-size: 0.8rem;">kcal</span></div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Hidden / Expandable Bridge Sync Token Details -->
+    <div id="sync-token-box" style="display: none; margin-top: 1rem; padding: 1rem; background: rgba(0,0,0,0.3); border-radius: 8px; border: 1px dashed #334155;">
+      <div style="font-size: 0.85rem; font-weight: 700; color: #fff; margin-bottom: 0.25rem;">Android Bridge Token</div>
+      <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.6rem;">
+        Paste this token into the <strong>Vitalis Health Bridge</strong> app on your Android phone to link your account.
+      </p>
+      <div style="display: flex; gap: 0.5rem;">
+        <input type="text" id="bridge-token-input" readonly value="{{ sync_token }}" class="form-control" style="font-size: 0.8rem; font-family: monospace;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="copyBridgeToken()">Copy</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Profile Edit Form -->
   <div class="card" id="profile-edit-card">
     <form method="POST" action="{{ url_for('profile.index') }}">
@@ -108,6 +197,14 @@
             <option value="mediterranean" {% if profile.dietary_preference == 'mediterranean' %}selected{% endif %}>Mediterranean</option>
             <option value="vegetarian" {% if profile.dietary_preference == 'vegetarian' %}selected{% endif %}>Vegetarian</option>
             <option value="vegan" {% if profile.dietary_preference == 'vegan' %}selected{% endif %}>Vegan</option>
+            <option value="balanced" {% if profile.dietary_preference == 'balanced' %}selected{% endif %}>Balanced (Omnivore)</option>
+            <option value="vegetarian" {% if profile.dietary_preference == 'vegetarian' %}selected{% endif %}>Vegetarian</option>
+            <option value="vegan" {% if profile.dietary_preference == 'vegan' %}selected{% endif %}>Vegan (Plant-based)</option>
+            <option value="egg" {% if profile.dietary_preference == 'egg' %}selected{% endif %}>Egg-Vegetarian</option>
+            <option value="non_vegetarian" {% if profile.dietary_preference == 'non_vegetarian' %}selected{% endif %}>Non-Vegetarian</option>
+            <option value="chicken" {% if profile.dietary_preference == 'chicken' %}selected{% endif %}>Chicken Focused</option>
+            <option value="fish" {% if profile.dietary_preference == 'fish' %}selected{% endif %}>Pescatarian (Fish & Seafood)</option>
+            <option value="mediterranean" {% if profile.dietary_preference == 'mediterranean' %}selected{% endif %}>Mediterranean</option>
             <option value="low_carb" {% if profile.dietary_preference == 'low_carb' %}selected{% endif %}>Low-Carb</option>
             <option value="keto" {% if profile.dietary_preference == 'keto' %}selected{% endif %}>Ketogenic</option>
           </select>
@@ -123,6 +220,53 @@
             <option value="healthy_sleep" {% if profile.health_goal == 'healthy_sleep' %}selected{% endif %}>Sleep Quality</option>
             <option value="stress_reduction" {% if profile.health_goal == 'stress_reduction' %}selected{% endif %}>Stress Reduction</option>
           </select>
+        </div>
+      </div>
+
+      <!-- Food & Lifestyle Preferences (Section 26 & 28) -->
+      <h4 id="food-preferences" style="color: var(--accent-teal); font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; margin: 1.5rem 0 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem;">
+        Food &amp; Recipe Personalization
+      </h4>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label" for="prof-cuisine">Preferred Cuisines</label>
+          <input type="text" name="cuisine_preferences" id="prof-cuisine" class="form-control" value="{{ profile.cuisine_preferences or 'all' }}" placeholder="e.g. south_indian, tamil, north_indian, mediterranean">
+          <span style="font-size: 0.72rem; color: var(--text-muted);">Separate with commas (e.g. south_indian, tamil, asian, mediterranean, global)</span>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prof-disliked">Disliked Ingredients (To Avoid)</label>
+          <input type="text" name="disliked_foods" id="prof-disliked" class="form-control" value="{{ profile.disliked_foods or '' }}" placeholder="e.g. mushrooms, paneer, cilantro">
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="form-group">
+          <label class="form-label" for="prof-cooking">Cooking Style</label>
+          <select name="cooking_preference" id="prof-cooking" class="form-select">
+            <option value="quick" {% if profile.cooking_preference == 'quick' %}selected{% endif %}>Quick (&lt; 20 min)</option>
+            <option value="home_cooking" {% if profile.cooking_preference == 'home_cooking' %}selected{% endif %}>Traditional Home Cooking</option>
+            <option value="meal_prep" {% if profile.cooking_preference == 'meal_prep' %}selected{% endif %}>Meal Prep / Batch</option>
+            <option value="no_cook" {% if profile.cooking_preference == 'no_cook' %}selected{% endif %}>No-Cook / Raw Bowls</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prof-lang">Recipe Language</label>
+          <select name="recipe_language" id="prof-lang" class="form-select">
+            <option value="en" {% if profile.recipe_language == 'en' %}selected{% endif %}>English</option>
+            <option value="ta" {% if profile.recipe_language == 'ta' %}selected{% endif %}>Tamil</option>
+            <option value="hi" {% if profile.recipe_language == 'hi' %}selected{% endif %}>Hindi</option>
+            <option value="te" {% if profile.recipe_language == 'te' %}selected{% endif %}>Telugu</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="display: flex; flex-direction: column; justify-content: center; margin-top: 1rem;">
+          <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.85rem; color: #fff;">
+            <input type="checkbox" name="egg_preference" value="1" {% if profile.egg_preference %}checked{% endif %}>
+            <span>Include eggs in vegetarian options</span>
+          </label>
         </div>
       </div>
 
@@ -159,4 +303,25 @@
     </form>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function toggleTokenModal() {
+  const box = document.getElementById('sync-token-box');
+  if (!box) return;
+  box.style.display = (box.style.display === 'none' || box.style.display === '') ? 'block' : 'none';
+}
+
+function copyBridgeToken() {
+  const input = document.getElementById('bridge-token-input');
+  if (input) {
+    input.select();
+    input.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(input.value).then(() => {
+      alert("Bridge token copied to clipboard!");
+    });
+  }
+}
+</script>
 {% endblock %}

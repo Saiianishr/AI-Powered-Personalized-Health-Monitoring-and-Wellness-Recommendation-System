@@ -81,8 +81,8 @@ class DevelopmentMockOTPProvider(BaseOTPProvider):
     _last_codes: Dict[str, str] = {}
 
     def send_sms(self, to_phone: str, message: str) -> Tuple[bool, str]:
-        # Extract 4-digit OTP from message for testing retrieval
-        match = re.search(r"\b(\d{4})\b", message)
+        # Extract 4-to-6 digit OTP from message for testing retrieval
+        match = re.search(r"\b(\d{4,6})\b", message)
         if match:
             DevelopmentMockOTPProvider._last_codes[to_phone] = match.group(1)
 
@@ -200,8 +200,8 @@ class OTPService:
         if len(send_history) >= cls.MAX_SENDS_PER_WINDOW:
             return False, "Too many code requests. Please wait a few minutes before trying again.", None, None
 
-        # Generate cryptographically strong 4-digit code (1000 - 9999)
-        otp = str(secrets.randbelow(9000) + 1000)
+        # Generate cryptographically strong 6-digit code (100000 - 999999) matching Firebase standard
+        otp = str(secrets.randbelow(900000) + 100000)
 
         # Hash code with secret key and salt for storage
         secret_key = current_app.secret_key or "vitalis-default-secret"
@@ -265,10 +265,10 @@ class OTPService:
             return False, "Too many incorrect attempts. Please request a new code."
 
         clean_candidate = str(candidate_otp).strip()
-        if not clean_candidate or not clean_candidate.isdigit() or len(clean_candidate) != 4:
+        if not clean_candidate or not clean_candidate.isdigit() or len(clean_candidate) not in (4, 6):
             stored["attempts"] = stored.get("attempts", 0) + 1
             session["phone_otp"] = stored
-            return False, "That code is incorrect. Please enter the 4-digit code."
+            return False, "That code is incorrect. Please enter the verification code."
 
         # Compute hash
         secret_key = current_app.secret_key or "vitalis-default-secret"
