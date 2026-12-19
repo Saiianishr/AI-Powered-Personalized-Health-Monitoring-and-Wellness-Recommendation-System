@@ -200,9 +200,8 @@ def system_health():
 @admin_bp.route("/retrain", methods=["POST"])
 @admin_required
 def retrain():
-    base_dir = current_app.config["BASE_DIR"]
     data_dir = current_app.config["DATA_DIR"]
-    model_dir = base_dir / "models"
+    model_dir = current_app.config["MODEL_DIR"]
     reg_path = current_app.config["REGISTRY_PATH"]
 
     try:

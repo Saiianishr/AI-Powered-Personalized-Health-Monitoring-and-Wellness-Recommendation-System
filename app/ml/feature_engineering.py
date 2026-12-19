@@ -9,13 +9,17 @@ from typing import List, Dict, Any, Optional
 
 try:
     import numpy as np
+    NUMPY_AVAILABLE = True
 except ImportError:
     np = None
+    NUMPY_AVAILABLE = False
 
 try:
     import pandas as pd
+    PANDAS_AVAILABLE = True
 except ImportError:
     pd = None
+    PANDAS_AVAILABLE = False
 
 NUMERICAL_FEATURES = [
     "age",

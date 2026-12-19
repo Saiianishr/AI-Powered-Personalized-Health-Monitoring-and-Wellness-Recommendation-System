@@ -16,6 +16,7 @@ from app.models.health_source import HealthDataSource, HealthSyncRecord
 from app.models.activity import DailyActivity
 from app.models.audit_log import AuditLog
 from app.services.scoring_service import ScoringService
+from app.numeric import mean
 
 logger = logging.getLogger("wellness.health_sync")
 
@@ -509,7 +510,6 @@ class HealthSyncService:
         - Fallback status and data source provenance
         """
         from datetime import date, timedelta
-        import numpy as np
         from app.models.user import User
         from app.models.wellness_score import WellnessScore
         from app.ml.feature_engineering import extract_features_from_history
@@ -533,10 +533,10 @@ class HealthSyncService:
         ).order_by(DailyActivity.date.asc()).all()
 
         steps_7d = [a.steps for a in recent_7d]
-        avg_7d_steps = float(np.mean(steps_7d)) if steps_7d else 0.0
-        avg_sleep = float(np.mean([a.sleep_hours for a in recent_7d])) if recent_7d else 0.0
-        avg_hydration = float(np.mean([a.water_liters for a in recent_7d])) if recent_7d else 0.0
-        avg_exercise = float(np.mean([a.exercise_minutes for a in recent_7d])) if recent_7d else 0.0
+        avg_7d_steps = mean(steps_7d)
+        avg_sleep = mean(a.sleep_hours for a in recent_7d)
+        avg_hydration = mean(a.water_liters for a in recent_7d)
+        avg_exercise = mean(a.exercise_minutes for a in recent_7d)
 
         user = User.query.get(user_id)
         profile = user.profile if user else None

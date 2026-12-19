@@ -10,7 +10,6 @@ CRITICAL SAFETY BOUNDARIES:
 
 from typing import Dict, Any, List
 from datetime import date, timedelta
-import numpy as np
 
 from app.models.user import User
 from app.models.health_profile import HealthProfile
@@ -18,6 +17,7 @@ from app.models.activity import DailyActivity
 from app.models.wellness_score import WellnessScore
 from app.models.task import DailyTask
 from app.models.recommendation import Recommendation
+from app.numeric import mean
 
 
 class WellnessAssistantService:
@@ -72,9 +72,9 @@ class WellnessAssistantService:
         sleep_list = [a.sleep_hours for a in recent_acts]
         water_list = [a.water_liters for a in recent_acts]
 
-        avg_steps_7d = int(np.mean(steps_list)) if steps_list else (today_activity.steps if today_activity else 0)
-        avg_sleep_7d = round(float(np.mean(sleep_list)), 1) if sleep_list else (today_activity.sleep_hours if today_activity else 0.0)
-        avg_water_7d = round(float(np.mean(water_list)), 1) if water_list else (today_activity.water_liters if today_activity else 0.0)
+        avg_steps_7d = int(mean(steps_list)) if steps_list else (today_activity.steps if today_activity else 0)
+        avg_sleep_7d = round(mean(sleep_list), 1) if sleep_list else (today_activity.sleep_hours if today_activity else 0.0)
+        avg_water_7d = round(mean(water_list), 1) if water_list else (today_activity.water_liters if today_activity else 0.0)
 
         grounded = {
             "avg_steps_7d": avg_steps_7d,

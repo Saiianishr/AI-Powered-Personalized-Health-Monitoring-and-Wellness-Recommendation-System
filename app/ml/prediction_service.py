@@ -7,12 +7,30 @@ explainability, and multi-tier fallback safety.
 import math
 import uuid
 import logging
+from numbers import Integral
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
 
-import numpy as np
-import pandas as pd
-import joblib
+try:
+    import numpy as np
+    NUMPY_AVAILABLE = True
+except ImportError:
+    np = None
+    NUMPY_AVAILABLE = False
+
+try:
+    import pandas as pd
+    PANDAS_AVAILABLE = True
+except ImportError:
+    pd = None
+    PANDAS_AVAILABLE = False
+
+try:
+    import joblib
+    JOBLIB_AVAILABLE = True
+except ImportError:
+    joblib = None
+    JOBLIB_AVAILABLE = False
 
 from app.ml.feature_engineering import (
     ALL_FEATURES,
@@ -38,7 +56,7 @@ class PredictionService:
         self._similarity_artifact = None
 
     def _load_anomaly_artifact(self):
-        if self._anomaly_artifact is None and self.anomaly_path and self.anomaly_path.exists():
+        if JOBLIB_AVAILABLE and self._anomaly_artifact is None and self.anomaly_path and self.anomaly_path.exists():
             try:
                 self._anomaly_artifact = joblib.load(self.anomaly_path)
             except Exception as e:
@@ -46,7 +64,7 @@ class PredictionService:
         return self._anomaly_artifact
 
     def _load_similarity_artifact(self):
-        if self._similarity_artifact is None and self.similarity_path and self.similarity_path.exists():
+        if JOBLIB_AVAILABLE and self._similarity_artifact is None and self.similarity_path and self.similarity_path.exists():
             try:
                 self._similarity_artifact = joblib.load(self.similarity_path)
             except Exception as e:
@@ -75,6 +93,8 @@ class PredictionService:
 
         # Step 2: Attempt Level 1 Production Model
         try:
+            if isinstance(df_input, dict):
+                raise RuntimeError("Pandas is unavailable; using deterministic recommendations.")
             loaded = self.registry.load_active_model_and_preprocessor("recommendation_model")
             model = loaded.get("model")
             preprocessor = loaded.get("preprocessor")
@@ -85,7 +105,7 @@ class PredictionService:
                 raw_pred = model.predict(X_trans)
                 
                 # Extract predicted label
-                if hasattr(model, "classes_") and isinstance(raw_pred[0], (int, np.integer)):
+                if hasattr(model, "classes_") and isinstance(raw_pred[0], Integral):
                     # XGBoost integer mapping
                     category = str(model.classes_[raw_pred[0]])
                 else:
@@ -95,7 +115,7 @@ class PredictionService:
                 confidence = 0.85
                 if hasattr(model, "predict_proba"):
                     proba = model.predict_proba(X_trans)
-                    confidence = float(np.max(proba[0]))
+                    confidence = float(max(proba[0]))
                     if math.isnan(confidence) or math.isinf(confidence):
                         confidence = 0.80
 
@@ -191,7 +211,9 @@ class PredictionService:
             scaler = artifact["scaler"]
             features = artifact["features"]
 
-            sample = np.array([[steps, water_liters, sleep_hours, exercise_minutes]])
+            sample = [[steps, water_liters, sleep_hours, exercise_minutes]]
+            if np is not None:
+                sample = np.array(sample)
             sample_scaled = scaler.transform(sample)
             pred = model.predict(sample_scaled)
 

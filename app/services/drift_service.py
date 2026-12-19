@@ -6,11 +6,11 @@ Detects meaningful routine drift (Sleep, Movement, Exercise, Hydration) using ne
 
 from typing import Dict, Any, List, Optional, Tuple
 from datetime import date, timedelta
-import numpy as np
 
 from app.extensions import db
 from app.models.activity import DailyActivity
 from app.models.health_profile import HealthProfile
+from app.numeric import mean, population_std
 
 
 class RoutineDriftService:
@@ -52,14 +52,14 @@ class RoutineDriftService:
         exercise = [a.exercise_minutes for a in activities if a.exercise_minutes is not None and not a.is_anomaly]
 
         baseline = {
-            "steps_mean": float(np.mean(steps)) if steps else 0.0,
-            "steps_std": float(np.std(steps)) if len(steps) > 1 else 0.0,
-            "sleep_mean": round(float(np.mean(sleep)), 1) if sleep else 0.0,
-            "sleep_std": round(float(np.std(sleep)), 2) if len(sleep) > 1 else 0.0,
-            "water_mean": round(float(np.mean(water)), 1) if water else 0.0,
-            "water_std": round(float(np.std(water)), 2) if len(water) > 1 else 0.0,
-            "exercise_mean": round(float(np.mean(exercise)), 1) if exercise else 0.0,
-            "exercise_std": round(float(np.std(exercise)), 2) if len(exercise) > 1 else 0.0,
+            "steps_mean": mean(steps),
+            "steps_std": population_std(steps),
+            "sleep_mean": round(mean(sleep), 1),
+            "sleep_std": round(population_std(sleep), 2),
+            "water_mean": round(mean(water), 1),
+            "water_std": round(population_std(water), 2),
+            "exercise_mean": round(mean(exercise), 1),
+            "exercise_std": round(population_std(exercise), 2),
         }
 
         reliability = "full" if logged_days >= cls.FULL_BASELINE_DAYS else "preliminary"
@@ -126,10 +126,10 @@ class RoutineDriftService:
         recent_water = [a.water_liters for a in recent_acts if a.water_liters is not None and a.water_liters > 0]
         recent_exercise = [a.exercise_minutes for a in recent_acts if a.exercise_minutes is not None]
 
-        cur_steps = float(np.mean(recent_steps)) if recent_steps else 0.0
-        cur_sleep = float(np.mean(recent_sleep)) if recent_sleep else 0.0
-        cur_water = float(np.mean(recent_water)) if recent_water else 0.0
-        cur_exercise = float(np.mean(recent_exercise)) if recent_exercise else 0.0
+        cur_steps = mean(recent_steps)
+        cur_sleep = mean(recent_sleep)
+        cur_water = mean(recent_water)
+        cur_exercise = mean(recent_exercise)
 
         dimensions = []
         drift_signals = []

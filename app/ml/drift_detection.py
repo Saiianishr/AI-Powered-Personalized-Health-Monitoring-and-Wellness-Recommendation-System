@@ -5,8 +5,22 @@ Flags significant behavioral drift without automatically retraining without vali
 """
 
 from typing import Dict, Any, List, Optional
-import numpy as np
-from scipy import stats
+
+try:
+    import numpy as np
+    NUMPY_AVAILABLE = True
+except ImportError:
+    np = None
+    NUMPY_AVAILABLE = False
+
+try:
+    from scipy import stats
+    SCIPY_AVAILABLE = True
+except ImportError:
+    stats = None
+    SCIPY_AVAILABLE = False
+
+from app.numeric import mean
 
 
 class DriftDetector:
@@ -83,7 +97,7 @@ class DriftDetector:
         for col, col_stats in self.baseline_stats.items():
             vals = [float(s[col]) for s in recent_samples if col in s and s[col] is not None]
             if len(vals) >= 10:
-                recent_mean = float(np.mean(vals))
+                recent_mean = mean(vals)
                 baseline_mean = col_stats["mean"]
                 baseline_std = max(col_stats["std"], 1e-4)
                 shift = abs(recent_mean - baseline_mean) / baseline_std

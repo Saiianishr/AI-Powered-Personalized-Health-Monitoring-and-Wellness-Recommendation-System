@@ -6,7 +6,6 @@ Route: /insights
 
 from datetime import date, timedelta
 from typing import Dict, Any, List
-import numpy as np
 from flask import Blueprint, render_template, g, request
 from app.routes.auth import login_required
 from app.models.activity import DailyActivity

@@ -7,13 +7,13 @@ Generates comprehensive weekly summaries with factual achievements and focus are
 import json
 from datetime import date, timedelta
 from typing import Dict, Any, List, Optional, Tuple
-import numpy as np
 
 from app.extensions import db
 from app.models.weekly_report import WeeklyReport
 from app.models.activity import DailyActivity
 from app.models.wellness_score import WellnessScore
 from app.models.task import DailyTask
+from app.numeric import mean, linear_slope
 
 
 class ReportService:
@@ -35,15 +35,15 @@ class ReportService:
         cur_sleep = [a.sleep_hours for a in current_week_activities]
         cur_water = [a.water_liters for a in current_week_activities]
 
-        cur_avg_steps = float(np.mean(cur_steps)) if cur_steps else 0.0
-        cur_avg_sleep = float(np.mean(cur_sleep)) if cur_sleep else 0.0
-        cur_avg_water = float(np.mean(cur_water)) if cur_water else 0.0
+        cur_avg_steps = mean(cur_steps)
+        cur_avg_sleep = mean(cur_sleep)
+        cur_avg_water = mean(cur_water)
 
         if prev_week_activities:
             prev_steps = [a.steps for a in prev_week_activities]
             prev_sleep = [a.sleep_hours for a in prev_week_activities]
-            prev_avg_steps = float(np.mean(prev_steps)) if prev_steps else cur_avg_steps
-            prev_avg_sleep = float(np.mean(prev_sleep)) if prev_sleep else cur_avg_sleep
+            prev_avg_steps = mean(prev_steps) if prev_steps else cur_avg_steps
+            prev_avg_sleep = mean(prev_sleep) if prev_sleep else cur_avg_sleep
 
             step_delta_pct = ((cur_avg_steps - prev_avg_steps) / max(prev_avg_steps, 1000)) * 100
             sleep_delta_h = cur_avg_sleep - prev_avg_sleep
@@ -74,8 +74,7 @@ class ReportService:
 
         # If only current week exists, compute 7-day linear slope
         if len(cur_steps) >= 3:
-            x = np.arange(len(cur_steps))
-            slope, _ = np.polyfit(x, cur_steps, 1)
+            slope = linear_slope(cur_steps)
             if slope > 250:
                 direction = "improving"
                 summary = f"Your daily step count showed an upward trajectory across the week (+{int(slope)} steps/day slope)."
@@ -117,10 +116,10 @@ class ReportService:
 
         # Averages
         if cur_activities:
-            avg_steps = float(np.mean([a.steps for a in cur_activities]))
-            avg_sleep = float(np.mean([a.sleep_hours for a in cur_activities]))
-            avg_water = float(np.mean([a.water_liters for a in cur_activities]))
-            avg_ex = float(np.mean([a.exercise_minutes for a in cur_activities]))
+            avg_steps = mean(a.steps for a in cur_activities)
+            avg_sleep = mean(a.sleep_hours for a in cur_activities)
+            avg_water = mean(a.water_liters for a in cur_activities)
+            avg_ex = mean(a.exercise_minutes for a in cur_activities)
             active_ex_days = sum(1 for a in cur_activities if a.exercise_minutes >= 20)
             ex_consistency = (active_ex_days / 7.0) * 100.0
         else:
@@ -140,7 +139,7 @@ class ReportService:
             WellnessScore.date >= week_start_date,
             WellnessScore.date <= week_end_date,
         ).all()
-        avg_score = float(np.mean([s.total_score for s in scores])) if scores else 0.0
+        avg_score = mean(s.total_score for s in scores)
 
         # Model C Trend Analysis
         trend_direction, trend_summary = cls.analyze_behavioral_trends(cur_activities, prev_activities)

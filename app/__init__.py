@@ -5,6 +5,7 @@ Configures structured logging, extensions, error handlers, and blueprints.
 
 import os
 import logging
+import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from flask import Flask, render_template, jsonify, request
@@ -33,9 +34,11 @@ def create_app(config_name: str = "default") -> Flask:
     app.config["CONFIG_NAME"] = cfg_name_str
 
     if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
-        app.config["LOG_DIR"] = "/tmp/vitalis/logs"
-        app.config["DATA_DIR"] = "/tmp/vitalis/data"
-        app.config["MODEL_DIR"] = "/tmp/vitalis/models"
+        serverless_dir = Path("/tmp/vitalis")
+        app.config["LOG_DIR"] = serverless_dir / "logs"
+        app.config["DATA_DIR"] = serverless_dir / "data"
+        app.config["MODEL_DIR"] = serverless_dir / "models"
+        app.config["REGISTRY_PATH"] = serverless_dir / "models" / "model_registry.json"
 
     if cfg_name_str == "production" or app.config.get("ENV") == "production":
         if "VITALIS_PUBLIC_BASE_URL" in os.environ:
@@ -64,7 +67,6 @@ def create_app(config_name: str = "default") -> Flask:
 
     if app.config.get("TESTING") or os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
         app.logger.setLevel(logging.INFO)
-    return
 
     # Setup structured logging
     _configure_logging(app)
@@ -211,6 +213,26 @@ def _configure_logging(app: Flask) -> None:
     formatter = logging.Formatter(
         "%(asctime)s [%(levelname)s] [%(name)s] [%(filename)s:%(lineno)d] %(message)s"
     )
+
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        ml_logger = logging.getLogger("wellness.ml")
+        for target_logger in (app.logger, ml_logger):
+            for handler in list(target_logger.handlers):
+                if isinstance(handler, logging.FileHandler):
+                    target_logger.removeHandler(handler)
+                    handler.close()
+            if not any(
+                isinstance(handler, logging.StreamHandler)
+                and not isinstance(handler, logging.FileHandler)
+                for handler in target_logger.handlers
+            ):
+                stream_handler = logging.StreamHandler(sys.stdout)
+                stream_handler.setFormatter(formatter)
+                stream_handler.setLevel(logging.INFO)
+                target_logger.addHandler(stream_handler)
+        ml_logger.setLevel(logging.INFO)
+        app.logger.setLevel(getattr(logging, app.config.get("LOG_LEVEL", "INFO")))
+        return
 
     if not any(isinstance(h, RotatingFileHandler) for h in app.logger.handlers):
         # App logger file handler

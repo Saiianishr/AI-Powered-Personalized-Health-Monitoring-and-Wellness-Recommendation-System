@@ -5,23 +5,31 @@ without hard-coded or fabricated numbers.
 """
 
 from typing import Dict, Any, List
-import numpy as np
-from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
-    confusion_matrix,
-    classification_report,
-)
+
+try:
+    import numpy as np
+    from sklearn.metrics import (
+        accuracy_score,
+        precision_score,
+        recall_score,
+        f1_score,
+        confusion_matrix,
+        classification_report,
+    )
+    SKLEARN_AVAILABLE = True
+except ImportError:
+    np = None
+    SKLEARN_AVAILABLE = False
 
 
 def evaluate_classifier(
-    y_true: np.ndarray,
-    y_pred: np.ndarray,
+    y_true: Any,
+    y_pred: Any,
     classes: List[str]
 ) -> Dict[str, Any]:
     """Calculate comprehensive classification metrics."""
+    if not SKLEARN_AVAILABLE:
+        raise RuntimeError("Classifier evaluation requires numpy and scikit-learn.")
     acc = float(accuracy_score(y_true, y_pred))
     prec_macro = float(precision_score(y_true, y_pred, average="macro", zero_division=0))
     rec_macro = float(recall_score(y_true, y_pred, average="macro", zero_division=0))

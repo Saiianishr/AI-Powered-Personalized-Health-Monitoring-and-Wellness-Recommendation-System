@@ -9,7 +9,11 @@ from pathlib import Path
 import sys
 from datetime import date, timedelta
 import random
-import numpy as np
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
@@ -31,6 +35,8 @@ app = create_app("development")
 
 
 def seed_demo_environment():
+    if np is None:
+        raise RuntimeError("Demo database seeding requires numpy.")
     with app.app_context():
         print("Seeding database with demo users and realistic activity data...")
 

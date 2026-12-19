@@ -11,11 +11,18 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, List
 
-import numpy as np
-import pandas as pd
-import joblib
-from sklearn.ensemble import IsolationForest
-from sklearn.preprocessing import StandardScaler
+try:
+    import numpy as np
+    import pandas as pd
+    import joblib
+    from sklearn.ensemble import IsolationForest
+    from sklearn.preprocessing import StandardScaler
+    TRAINING_DEPENDENCIES_AVAILABLE = True
+except ImportError:
+    np = None
+    pd = None
+    joblib = None
+    TRAINING_DEPENDENCIES_AVAILABLE = False
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("wellness.ml.train_anomaly")
@@ -33,6 +40,8 @@ def train_anomaly_model(
     output_dir: Path,
     version: str = "v1.0.0"
 ) -> Dict[str, Any]:
+    if not TRAINING_DEPENDENCIES_AVAILABLE:
+        raise RuntimeError("Anomaly model training requires numpy, pandas, joblib, and scikit-learn.")
     """Train an Isolation Forest model for behavioral anomaly and data quality detection."""
     logger.info(f"Loading data for anomaly model from {data_path}...")
     df = pd.read_csv(data_path)

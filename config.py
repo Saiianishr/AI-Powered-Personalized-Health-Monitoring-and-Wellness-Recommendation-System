@@ -15,19 +15,31 @@ class Config:
 
     # Base paths
     BASE_DIR = BASE_DIR
-    DATA_DIR = BASE_DIR / os.getenv("DATA_DIR", "data")
-    MODEL_DIR = BASE_DIR / os.getenv("MODEL_DIR", "models/production")
-    REGISTRY_PATH = BASE_DIR / os.getenv("REGISTRY_PATH", "models/model_registry.json")
-    LOG_DIR = BASE_DIR / "logs"
+    IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+    SERVERLESS_DIR = Path("/tmp/vitalis")
+    DATA_DIR = SERVERLESS_DIR / "data" if IS_VERCEL else BASE_DIR / os.getenv("DATA_DIR", "data")
+    MODEL_DIR = SERVERLESS_DIR / "models" if IS_VERCEL else BASE_DIR / os.getenv("MODEL_DIR", "models/production")
+    REGISTRY_PATH = (
+        SERVERLESS_DIR / "models" / "model_registry.json"
+        if IS_VERCEL
+        else BASE_DIR / os.getenv("REGISTRY_PATH", "models/model_registry.json")
+    )
+    LOG_DIR = SERVERLESS_DIR / "logs" if IS_VERCEL else BASE_DIR / "logs"
 
-    # Database (PostgreSQL / Supabase agnostic + SQLite instance support)
+    # SQLite on Vercel is ephemeral under /tmp; use DATABASE_URL for persistent storage.
     _raw_db_url = os.getenv("DATABASE_URL")
-    if _raw_db_url and _raw_db_url != "sqlite:///wellness.db":
+    if IS_VERCEL and _raw_db_url and _raw_db_url.lower().startswith("sqlite:"):
+        SQLALCHEMY_DATABASE_URI = "sqlite:////tmp/vitalis/wellness.db"
+    elif _raw_db_url and _raw_db_url != "sqlite:///wellness.db":
         if _raw_db_url.startswith("postgres://"):
             _raw_db_url = _raw_db_url.replace("postgres://", "postgresql://", 1)
         SQLALCHEMY_DATABASE_URI = _raw_db_url
     else:
-        instance_db = BASE_DIR / "instance" / "wellness.db"
+        instance_db = (
+            Path("/tmp/vitalis/wellness.db")
+            if IS_VERCEL
+            else BASE_DIR / "instance" / "wellness.db"
+        )
         SQLALCHEMY_DATABASE_URI = f"sqlite:///{instance_db.as_posix()}"
 
     SQLALCHEMY_TRACK_MODIFICATIONS = False
@@ -37,7 +49,14 @@ class Config:
     }
 
     # Public Base URL (Canonical external URL for OAuth callbacks and links)
-    VITALIS_PUBLIC_BASE_URL = os.getenv("VITALIS_PUBLIC_BASE_URL", "").strip().rstrip("/")
+    VITALIS_PUBLIC_BASE_URL = (
+        os.getenv("VITALIS_PUBLIC_BASE_URL", "").strip().rstrip("/")
+        or (
+            f"https://{os.getenv('VERCEL_URL', '').strip().rstrip('/')}"
+            if IS_VERCEL and os.getenv("VERCEL_URL", "").strip()
+            else ""
+        )
+    )
 
     # Google Authentication
     GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
@@ -275,6 +294,8 @@ def validate_oauth_config(cfg) -> None:
 
     if is_prod:
         if not base_url or not str(base_url).strip():
+            if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+                return
             raise ValueError(
                 "Production configuration error: VITALIS_PUBLIC_BASE_URL is required in production and must not be empty. "
                 "Example: VITALIS_PUBLIC_BASE_URL=https://vitalis.yourdomain.com"

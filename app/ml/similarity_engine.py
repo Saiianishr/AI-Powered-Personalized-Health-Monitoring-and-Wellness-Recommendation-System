@@ -9,12 +9,19 @@ import logging
 from pathlib import Path
 from typing import Dict, Any, List
 
-import numpy as np
-import pandas as pd
-import joblib
-from sklearn.neighbors import NearestNeighbors
-from sklearn.preprocessing import StandardScaler, OneHotEncoder
-from sklearn.compose import ColumnTransformer
+try:
+    import numpy as np
+    import pandas as pd
+    import joblib
+    from sklearn.neighbors import NearestNeighbors
+    from sklearn.preprocessing import StandardScaler, OneHotEncoder
+    from sklearn.compose import ColumnTransformer
+    TRAINING_DEPENDENCIES_AVAILABLE = True
+except ImportError:
+    np = None
+    pd = None
+    joblib = None
+    TRAINING_DEPENDENCIES_AVAILABLE = False
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("wellness.ml.similarity")
@@ -29,6 +36,8 @@ def train_similarity_engine(
     version: str = "v1.0.0"
 ) -> Dict[str, Any]:
     """Fit NearestNeighbors similarity index on the synthetic cohort dataset."""
+    if not TRAINING_DEPENDENCIES_AVAILABLE:
+        raise RuntimeError("Similarity engine training requires numpy, pandas, joblib, and scikit-learn.")
     logger.info(f"Training similarity index from {data_path}...")
     df = pd.read_csv(data_path)
 

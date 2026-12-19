@@ -6,11 +6,25 @@ States: HEALTHY, WARNING, DEGRADED, FAILED.
 
 from typing import Dict, Any, List, Optional
 import math
-import numpy as np
-import pandas as pd
 from pathlib import Path
+
+try:
+    import numpy as np
+    NUMPY_AVAILABLE = True
+except ImportError:
+    np = None
+    NUMPY_AVAILABLE = False
+
+try:
+    import pandas as pd
+    PANDAS_AVAILABLE = True
+except ImportError:
+    pd = None
+    PANDAS_AVAILABLE = False
+
 from app.ml.feature_engineering import ALL_FEATURES
 from app.ml.drift_detection import DriftDetector
+from app.numeric import mean
 
 
 class ModelHealthMonitor:
@@ -26,7 +40,7 @@ class ModelHealthMonitor:
     ]
 
     @staticmethod
-    def get_test_benchmark_sample() -> pd.DataFrame:
+    def get_test_benchmark_sample() -> Any:
         """Create a known-good standard validation sample for smoke-testing inference."""
         sample_dict = {
             "age": [32],
@@ -48,6 +62,8 @@ class ModelHealthMonitor:
             "sleep_consistency": [0.82],
             "hydration_ratio": [1.05],
         }
+        if pd is None:
+            return {key: values[0] for key, values in sample_dict.items()}
         return pd.DataFrame(sample_dict)
 
     @classmethod
@@ -157,7 +173,7 @@ class ModelHealthMonitor:
         chk7 = True
         conf_detail = "N/A"
         if proba is not None:
-            max_conf = float(np.max(proba[0]))
+            max_conf = float(max(proba[0]))
             chk7 = (0.0 <= max_conf <= 1.0) and not math.isnan(max_conf)
             conf_detail = f"Confidence: {max_conf:.3f}"
         checks["check_7_confidence_valid"] = {"passed": chk7, "detail": conf_detail}
@@ -180,7 +196,7 @@ class ModelHealthMonitor:
         # CHECK 9: Are NaN/Inf values present in parameters or predictions?
         chk9 = True
         if proba is not None:
-            chk9 = not np.any(np.isnan(proba)) and not np.any(np.isinf(proba))
+            chk9 = all(math.isfinite(float(value)) for value in proba[0])
         checks["check_9_no_nan_or_inf"] = {"passed": chk9}
         if not chk9:
             issues.append("NaN or Infinite values detected in model output probabilities.")

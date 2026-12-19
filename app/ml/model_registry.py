@@ -7,7 +7,13 @@ import json
 import logging
 from pathlib import Path
 from typing import Dict, Any, Optional, List
-import joblib
+
+try:
+    import joblib
+    JOBLIB_AVAILABLE = True
+except ImportError:
+    joblib = None
+    JOBLIB_AVAILABLE = False
 
 logger = logging.getLogger("wellness.ml.registry")
 
@@ -107,6 +113,15 @@ class ModelRegistry:
         """
         if model_name in self._cache:
             return self._cache[model_name]
+
+        if not JOBLIB_AVAILABLE:
+            return {
+                "model": None,
+                "preprocessor": None,
+                "meta": None,
+                "status": "UNAVAILABLE",
+                "error": "joblib is not installed; deterministic recommendations are active",
+            }
 
         meta = self.get_active_model_meta(model_name)
         if not meta:

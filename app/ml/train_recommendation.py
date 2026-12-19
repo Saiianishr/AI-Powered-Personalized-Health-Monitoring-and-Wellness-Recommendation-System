@@ -11,13 +11,19 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Any, Tuple
 
-import numpy as np
-import pandas as pd
-import joblib
-
-from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
-from sklearn.linear_model import LogisticRegression
-from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
+try:
+    import numpy as np
+    import pandas as pd
+    import joblib
+    from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
+    TRAINING_DEPENDENCIES_AVAILABLE = True
+except ImportError:
+    np = None
+    pd = None
+    joblib = None
+    TRAINING_DEPENDENCIES_AVAILABLE = False
 
 try:
     from xgboost import XGBClassifier
@@ -43,6 +49,8 @@ def train_and_select_recommendation_model(
     set_as_active: bool = True
 ) -> Dict[str, Any]:
     """Train candidate models, evaluate, select best, and persist."""
+    if not TRAINING_DEPENDENCIES_AVAILABLE:
+        raise RuntimeError("Recommendation model training requires numpy, pandas, joblib, and scikit-learn.")
     logger.info(f"Loading training data from {data_path}...")
     if not data_path.exists():
         raise FileNotFoundError(f"Training dataset not found: {data_path}")

@@ -9,14 +9,29 @@ IMPORTANT:
   with controlled relationships between lifestyle inputs and wellness recommendation outcomes.
 """
 
+from __future__ import annotations
+
 import os
-import numpy as np
-import pandas as pd
 from pathlib import Path
+
+try:
+    import numpy as np
+    NUMPY_AVAILABLE = True
+except ImportError:
+    np = None
+    NUMPY_AVAILABLE = False
+
+try:
+    import pandas as pd
+    PANDAS_AVAILABLE = True
+except ImportError:
+    pd = None
+    PANDAS_AVAILABLE = False
 
 # Fix seed for reproducible baseline generation
 SEED = 42
-np.random.seed(SEED)
+if np is not None:
+    np.random.seed(SEED)
 
 CATEGORIES = [
     "activity_boost",       # For sedentary/low step counts needing gradual movement
@@ -30,6 +45,8 @@ CATEGORIES = [
 
 def generate_synthetic_data(num_samples: int = 50000, output_path: str = None) -> pd.DataFrame:
     """Generate 50,000+ realistic synthetic wellness records."""
+    if not NUMPY_AVAILABLE or not PANDAS_AVAILABLE:
+        raise RuntimeError("Synthetic data generation requires numpy and pandas.")
     print(f"Generating {num_samples} synthetic wellness records for development...")
 
     # Demographics
