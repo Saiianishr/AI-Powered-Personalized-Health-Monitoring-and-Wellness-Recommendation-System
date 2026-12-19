@@ -1,0 +1,7 @@
+﻿{
+  "functions": {
+    "app.py": {
+      "excludeFiles": "{android,tests,data,logs,scripts,.github,.pytest_cache,__pycache__}/**"
+    }
+  }
+}
