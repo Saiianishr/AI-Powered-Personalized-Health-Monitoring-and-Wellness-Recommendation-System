@@ -4,9 +4,18 @@ Ensures that all transformations applied during model training are strictly repl
 during live prediction inference.
 """
 
+import math
 from typing import List, Dict, Any, Optional
-import numpy as np
-import pandas as pd
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
 
 NUMERICAL_FEATURES = [
     "age",
@@ -35,10 +44,51 @@ CATEGORICAL_FEATURES = [
 ALL_FEATURES = NUMERICAL_FEATURES + CATEGORICAL_FEATURES
 
 
+def _mean(values: List[float]) -> float:
+    if not values:
+        return 0.0
+    if np is not None:
+        return float(np.mean(values))
+    return sum(values) / len(values)
+
+
+def _std(values: List[float]) -> float:
+    if len(values) <= 1:
+        return 0.0
+    if np is not None:
+        return float(np.std(values))
+    mean_val = sum(values) / len(values)
+    variance = sum((x - mean_val) ** 2 for x in values) / len(values)
+    return math.sqrt(variance)
+
+
+def _clip(value: float, low: float, high: float) -> float:
+    if np is not None:
+        return float(np.clip(value, low, high))
+    return max(low, min(high, value))
+
+
+def _linear_slope(values: List[float]) -> float:
+    n = len(values)
+    if n < 3:
+        return 0.0
+    if np is not None:
+        x = np.arange(n)
+        slope, _ = np.polyfit(x, values, 1)
+        return float(slope)
+    x_mean = (n - 1) / 2.0
+    y_mean = sum(values) / n
+    numerator = sum((i - x_mean) * (y - y_mean) for i, y in enumerate(values))
+    denominator = sum((i - x_mean) ** 2 for i in range(n))
+    if denominator == 0:
+        return 0.0
+    return numerator / denominator
+
+
 def extract_features_from_history(
     profile_dict: Dict[str, Any],
     recent_activities: List[Dict[str, Any]],
-    recent_wellness_score: Optional[float] = None
+    recent_wellness_score: Optional[float] = None,
 ) -> Dict[str, Any]:
     """
     Extract standardized feature dictionary from user profile and recent daily activities (e.g. last 7-14 days).
@@ -92,23 +142,23 @@ def extract_features_from_history(
         hydration_ratio = 1.0
         score = recent_wellness_score if recent_wellness_score is not None else 70.0
     else:
-        steps_list = [a.get("steps", 0) for a in recent_activities]
-        sleep_list = [a.get("sleep_hours", 7.0) for a in recent_activities]
-        water_list = [a.get("water_liters", 2.0) for a in recent_activities]
-        exercise_list = [a.get("exercise_minutes", 0) for a in recent_activities]
+        steps_list = [float(a.get("steps", 0)) for a in recent_activities]
+        sleep_list = [float(a.get("sleep_hours", 7.0)) for a in recent_activities]
+        water_list = [float(a.get("water_liters", 2.0)) for a in recent_activities]
+        exercise_list = [float(a.get("exercise_minutes", 0)) for a in recent_activities]
 
-        avg_steps = float(np.mean(steps_list))
-        avg_sleep = float(np.mean(sleep_list))
-        avg_water = float(np.mean(water_list))
-        avg_exercise = float(np.mean(exercise_list))
+        avg_steps = _mean(steps_list)
+        avg_sleep = _mean(sleep_list)
+        avg_water = _mean(water_list)
+        avg_exercise = _mean(exercise_list)
 
         # Hydration ratio
         hydration_ratio = round(avg_water / max(target_water, 1.0), 2)
 
         # Sleep consistency: lower variance gives higher consistency score
         if len(sleep_list) > 1:
-            sleep_std = float(np.std(sleep_list))
-            sleep_consistency = round(float(np.clip(1.0 - (sleep_std / 2.5), 0.1, 1.0)), 2)
+            sleep_std = _std(sleep_list)
+            sleep_consistency = round(_clip(1.0 - (sleep_std / 2.5), 0.1, 1.0), 2)
         else:
             sleep_consistency = 0.75
 
@@ -117,23 +167,18 @@ def extract_features_from_history(
         consistency = round(active_days / len(steps_list), 2)
 
         # Step trend slope via linear fit if at least 3 points
-        if len(steps_list) >= 3:
-            x = np.arange(len(steps_list))
-            slope, _ = np.polyfit(x, steps_list, 1)
-            step_slope = round(float(slope), 1)
-        else:
-            step_slope = 0.0
+        step_slope = round(_linear_slope(steps_list), 1) if len(steps_list) >= 3 else 0.0
 
         if recent_wellness_score is not None:
             score = recent_wellness_score
         else:
             score = round(
-                0.28 * min(avg_steps / 10000.0 * 100, 100) +
-                0.22 * min(avg_water / target_water * 100, 100) +
-                0.22 * min(avg_sleep / 8.0 * 100, 100) +
-                0.18 * (consistency * 100) +
-                0.10 * min(avg_exercise / 45.0 * 100, 100),
-                1
+                0.28 * min(avg_steps / 10000.0 * 100, 100)
+                + 0.22 * min(avg_water / target_water * 100, 100)
+                + 0.22 * min(avg_sleep / 8.0 * 100, 100)
+                + 0.18 * (consistency * 100)
+                + 0.10 * min(avg_exercise / 45.0 * 100, 100),
+                1,
             )
 
     return {
@@ -158,7 +203,9 @@ def extract_features_from_history(
     }
 
 
-def to_dataframe(feature_dict: Dict[str, Any]) -> pd.DataFrame:
-    """Convert a single feature dictionary into a pandas DataFrame aligned with ALL_FEATURES."""
+def to_dataframe(feature_dict: Dict[str, Any]) -> Any:
+    """Convert a single feature dictionary into a pandas DataFrame (or dict fallback) aligned with ALL_FEATURES."""
     data = {k: [feature_dict.get(k)] for k in ALL_FEATURES}
-    return pd.DataFrame(data)
+    if pd is not None:
+        return pd.DataFrame(data)
+    return data
