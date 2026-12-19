@@ -107,16 +107,62 @@ def create_app(config_name: str = "default") -> Flask:
             },
         }
 
-    # Database initialization & safe migrations
+    # Database initialization, safe migrations, and optional account seeding
     with app.app_context():
         try:
             db.create_all()
             _apply_migrations(app)
+            _seed_default_accounts(app)
             app.logger.info("Database tables initialized successfully.")
         except Exception as e:
             app.logger.error(f"Database table initialization failed: {e}")
 
     return app
+
+
+def _seed_default_accounts(app: Flask) -> None:
+    """Create Demo and Admin accounts if missing (opt-in via env flag on Vercel)."""
+    if os.environ.get("VERCEL") and os.environ.get("SEED_DEMO_ACCOUNTS", "").lower() != "true":
+        return
+
+    try:
+        from app.models import User
+
+        demo_email = os.environ.get("DEMO_USER_EMAIL", "demo@wellness.ai").strip().lower()
+        demo_pass = os.environ.get("DEMO_USER_PASSWORD", "Demo@1234")
+        admin_email = os.environ.get("ADMIN_USER_EMAIL", "admin@wellness.ai").strip().lower()
+        admin_pass = os.environ.get("ADMIN_USER_PASSWORD", "Admin@1234")
+
+        created = False
+
+        if not User.query.filter_by(email=demo_email).first():
+            demo_user = User(email=demo_email, name="Demo User")
+            if hasattr(demo_user, "role"):
+                demo_user.role = "user"
+            if hasattr(demo_user, "is_verified"):
+                demo_user.is_verified = True
+            if hasattr(demo_user, "set_password"):
+                demo_user.set_password(demo_pass)
+            db.session.add(demo_user)
+            created = True
+
+        if not User.query.filter_by(email=admin_email).first():
+            admin_user = User(email=admin_email, name="Admin ML")
+            if hasattr(admin_user, "role"):
+                admin_user.role = "admin"
+            if hasattr(admin_user, "is_verified"):
+                admin_user.is_verified = True
+            if hasattr(admin_user, "set_password"):
+                admin_user.set_password(admin_pass)
+            db.session.add(admin_user)
+            created = True
+
+        if created:
+            db.session.commit()
+            app.logger.info("Seeded default Demo and Admin accounts.")
+    except Exception as e:
+        db.session.rollback()
+        app.logger.warning(f"Account seeding skipped/failed: {e}")
 
 
 def _apply_migrations(app: Flask) -> None:
